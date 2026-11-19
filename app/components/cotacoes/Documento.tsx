@@ -118,6 +118,7 @@ export default function DocumentoCotacao({ tipo, dados, itens, param, embutida =
               <tr><th>Financeiro diário:</th><td>{pct(param.juros_mes / 30, 4)}</td></tr>
               <tr><th>PTAX:</th><td>{num(param.ptax, 4)}</td></tr>
               <tr><th>ICMS / IR-CSLL:</th><td>{pct(param.aliquota_icms, 0)} / {pct(param.aliquota_ir, 0)}</td></tr>
+              <tr><th>Imposto s/ venda:</th><td>{pct(param.aliquota_venda, 1)}</td></tr>
             </tbody>
           </table>
         </div>

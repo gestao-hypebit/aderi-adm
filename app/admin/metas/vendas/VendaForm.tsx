@@ -91,16 +91,17 @@ function Detalhamento({ c, params, venda, onAjuste }: { c: Calc; params: Paramet
         {campo('Resultado bruto', 'resultado_bruto', 'faturamento − custo total')}
         {campo('Margem bruta', 'margem_bruta', 'resultado bruto ÷ faturamento', '', 'pct')}
         {campo('Imposto', 'imposto', `${pct(params.aliquota_imposto)} do resultado bruto`)}
-        {campo('Resultado após imposto', 'resultado_apos_imposto', 'resultado bruto − imposto', ' vf-forte')}
+        {fixo('Imposto sobre a venda', brl(c.imposto_venda ?? 0), `${pct(params.aliquota_imposto_venda)} do faturamento`)}
+        {campo('Resultado após imposto', 'resultado_apos_imposto', 'resultado bruto − impostos', ' vf-forte')}
       </div>
       <div>
         <div className="vf-detalhe-titulo">Comissão e lucro</div>
         {campo('Margem líquida', 'margem_liquida', 'resultado após imposto ÷ faturamento', '', 'pct')}
-        {fixo('Base de comissão', brl(c.base_comissao ?? 0), 'faturamento − imposto − financeiro − frete/desconto')}
+        {fixo('Base de comissão', brl(c.base_comissao ?? 0), 'faturamento − impostos − financeiro − frete/desconto')}
         {fixo('Fator de comissão', pct(params.fator_comissao), 'edite nos parâmetros acima')}
         {campo('% de comissão', 'percentual_comissao', 'margem líquida × fator', ' vf-forte', 'pct')}
         {campo('Comissão', 'comissao', 'base × % de comissão', ' vf-destaque')}
-        {fixo('Lucro', brl(c.lucro ?? 0), 'faturamento − custo total − imposto − comissão', ' vf-forte' + negativo(c.lucro))}
+        {fixo('Lucro', brl(c.lucro ?? 0), 'faturamento − custo total − impostos − comissão', ' vf-forte' + negativo(c.lucro))}
         {fixo('% de contribuição', pct(c.lucro_pct), 'lucro ÷ faturamento')}
         <div className="ui-hint" style={{ marginTop: '.5rem' }}>
           Os valores com campo podem ser digitados: o sistema ajusta a informação de origem (custo, datas, juros, imposto ou fator) para chegar nele.
@@ -127,8 +128,8 @@ export default function VendaForm({ dados, venda, voltar = '/admin/metas/vendas'
   const [codigos, setCodigos] = useState({ cliente: venda?.cliente_codigo ?? '', produto: venda?.produto_codigo ?? '', vendedor: venda?.vendedor_codigo ?? '' })
   // Parâmetros: os da configuração no lançamento; os gravados na venda na edição. Editáveis nos dois casos.
   const [params, setParams] = useState<ParametrosVenda>(() => venda
-    ? { taxa_juros_mensal: venda.taxa_juros_mensal, aliquota_imposto: venda.aliquota_imposto, fator_comissao: venda.fator_comissao }
-    : { taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, fator_comissao: dados.config.fator_comissao })
+    ? { taxa_juros_mensal: venda.taxa_juros_mensal, aliquota_imposto: venda.aliquota_imposto, aliquota_imposto_venda: venda.aliquota_imposto_venda, fator_comissao: venda.fator_comissao }
+    : { taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, aliquota_imposto_venda: dados.config.aliquota_imposto_venda, fator_comissao: dados.config.fator_comissao })
   const [itens, setItens] = useState<Item[]>(() => venda ? [{
     chave: ++seq, produto: venda.produto, produto_id: venda.produto_id, grupo_id: venda.grupo_id == null ? '' : String(venda.grupo_id), tipo: venda.tipo ?? '',
     quantidade: venda.quantidade, preco_unitario: venda.preco_unitario,
@@ -164,6 +165,7 @@ export default function VendaForm({ dados, venda, voltar = '/admin/metas/vendas'
     const { taxa_juros_mensal, aliquota_imposto, fator_comissao, custo_unitario, data_pagamento_compra, data_recebimento } = a
     if (taxa_juros_mensal != null || aliquota_imposto != null || fator_comissao != null) {
       setParams(p => ({
+        ...p,
         taxa_juros_mensal: taxa_juros_mensal ?? p.taxa_juros_mensal,
         aliquota_imposto: aliquota_imposto ?? p.aliquota_imposto,
         fator_comissao: fator_comissao ?? p.fator_comissao,
@@ -370,8 +372,13 @@ export default function VendaForm({ dados, venda, voltar = '/admin/metas/vendas'
             <NumInput valor={params.taxa_juros_mensal} pct onChange={n => setParams(p => ({ ...p, taxa_juros_mensal: n }))} />
           </div>
           <div className="ui-field" style={{ marginBottom: 0 }}>
-            <label className="ui-label">Imposto (%)</label>
+            <label className="ui-label">Imposto s/ lucro (%)</label>
             <NumInput valor={params.aliquota_imposto} pct onChange={n => setParams(p => ({ ...p, aliquota_imposto: n }))} />
+          </div>
+          <div className="ui-field" style={{ marginBottom: 0 }}>
+            <label className="ui-label">Imposto s/ venda (%)</label>
+            <NumInput valor={params.aliquota_imposto_venda} pct onChange={n => setParams(p => ({ ...p, aliquota_imposto_venda: n }))} />
+            <div className="ui-hint">Sobre o faturamento</div>
           </div>
           <div className="ui-field" style={{ marginBottom: 0 }}>
             <label className="ui-label">Fator de comissão (%)</label>

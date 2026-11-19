@@ -86,7 +86,7 @@ export default function ClienteFicha({ clienteId, base, admin }: { clienteId: st
       supabase.from('clientes').select('*, responsavel:profiles!clientes_responsavel_id_fkey(id, nome_completo)').eq('id', clienteId).single(),
       supabase.from('visitas').select('id, data_visita, hora_visita, status, motivo_visita, motivo_outro, observacao_finalizacao, checkin_em, checklist, funcionario:profiles(id, nome_completo)')
         .eq('cliente_id', clienteId).order('data_visita', { ascending: false }),
-      supabase.from('cotacoes').select('id, numero, status, aprovacao_status, created_at, pedido_status, ptax, juros_mes, aliquota_icms, aliquota_ir, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
+      supabase.from('cotacoes').select('id, numero, status, aprovacao_status, created_at, pedido_status, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
         .eq('cliente_id', clienteId).order('created_at', { ascending: false }),
       supabase.from('cliente_contatos').select('*').eq('cliente_id', clienteId).order('principal', { ascending: false }).order('nome'),
     ]).then(([c, v, q, ct]) => {

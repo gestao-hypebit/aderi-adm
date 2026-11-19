@@ -33,7 +33,7 @@ export default function RelatorioVendas() {
 
   useEffect(() => {
     createClient().from('cotacoes')
-      .select('id, numero, status, aprovacao_status, created_at, criado_por, cliente_id, cliente_nome, motivo_perda, ptax, juros_mes, aliquota_icms, aliquota_ir, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
+      .select('id, numero, status, aprovacao_status, created_at, criado_por, cliente_id, cliente_nome, motivo_perda, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
       .gte('created_at', filtros.dataInicio).lte('created_at', filtros.dataFim + 'T23:59:59')
       .match(filtros.funcionarioId ? { criado_por: filtros.funcionarioId } : {})
       .order('created_at', { ascending: false })

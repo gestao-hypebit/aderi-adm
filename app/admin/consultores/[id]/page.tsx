@@ -102,7 +102,7 @@ export default function AdminConsultorDetalhe() {
           .order('data_visita', { ascending: false }),
         supabase.from('clientes').select(CAMPOS_CLIENTE).or(`responsavel_id.eq.${id},criado_por.eq.${id}`).order('nome'),
         supabase.from('km_diario').select('km_inicial, km_final').eq('funcionario_id', id).gte('data', inicio).lte('data', fim),
-        supabase.from('cotacoes').select('id, numero, status, created_at, cliente_nome, enviada_em, motivo_perda, aprovacao_status, ptax, juros_mes, aliquota_icms, aliquota_ir, itens:cotacao_itens(*)')
+        supabase.from('cotacoes').select('id, numero, status, created_at, cliente_nome, enviada_em, motivo_perda, aprovacao_status, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, itens:cotacao_itens(*)')
           .eq('criado_por', id).order('created_at', { ascending: false }),
       ])
       setSouEu(user?.id === id)

@@ -13,7 +13,7 @@ export type CampoAjustavel =
   | 'percentual_comissao' | 'comissao'
 
 export type Ajuste = Partial<Pick<VendaCalculavel,
-  'custo_unitario' | 'taxa_juros_mensal' | 'aliquota_imposto' | 'fator_comissao' | 'data_pagamento_compra' | 'data_recebimento'>>
+  'custo_unitario' | 'taxa_juros_mensal' | 'aliquota_imposto' | 'aliquota_imposto_venda' | 'fator_comissao' | 'data_pagamento_compra' | 'data_recebimento'>>
 
 // O que cada campo ajusta, para explicar na tela
 export const AJUSTA: Record<CampoAjustavel, string> = {
@@ -61,6 +61,7 @@ export function ajustarResultado(v: VendaCalculavel, campo: CampoAjustavel, alvo
   const q = v.quantidade || 0
   const fat = c.faturamento
   const aliq = v.aliquota_imposto || 0
+  const impVenda = fat * (v.aliquota_imposto_venda || 0)
 
   switch (campo) {
     case 'dias_financiamento':
@@ -78,9 +79,9 @@ export function ajustarResultado(v: VendaCalculavel, campo: CampoAjustavel, alvo
     case 'margem_bruta':
       return custoPorCustoTotal(v, fat - alvo * fat)
     case 'resultado_apos_imposto':
-      return aliq === 1 ? null : custoPorCustoTotal(v, fat - alvo / (1 - aliq))
+      return aliq === 1 ? null : custoPorCustoTotal(v, fat - (alvo + impVenda) / (1 - aliq))
     case 'margem_liquida':
-      return aliq === 1 ? null : custoPorCustoTotal(v, fat - (alvo * fat) / (1 - aliq))
+      return aliq === 1 ? null : custoPorCustoTotal(v, fat - (alvo * fat + impVenda) / (1 - aliq))
   }
 
   if (c.custo_pendente) return null

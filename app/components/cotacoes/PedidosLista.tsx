@@ -60,7 +60,7 @@ export default function PedidosLista({ base }: { base: string }) {
       const [{ data: perfil }, { data }, { data: cargas }] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user?.id ?? '').single(),
         supabase.from('cotacoes')
-          .select('id, numero, cliente_nome, empresa_rural, criado_por, created_at, pedido_status, pagamento_status, nota_fiscal, faturado_em, entregue_em, pago_em, valor_recebido, ptax, juros_mes, aliquota_icms, aliquota_ir, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
+          .select('id, numero, cliente_nome, empresa_rural, criado_por, created_at, pedido_status, pagamento_status, nota_fiscal, faturado_em, entregue_em, pago_em, valor_recebido, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
           .eq('status', 'efetivada')
           .order('created_at', { ascending: false }),
         supabase.from('pedido_entregas').select('cotacao_id, produto_nome, unidade, quantidade'),

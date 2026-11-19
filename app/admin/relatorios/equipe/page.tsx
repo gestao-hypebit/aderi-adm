@@ -38,7 +38,7 @@ export default function RelatorioEquipe() {
       supabase.from('visitas').select('funcionario_id, cliente_id, status, data_visita').gte('data_visita', ini).lte('data_visita', fim),
       supabase.from('km_diario').select('funcionario_id, km_inicial, km_final').gte('data', ini).lte('data', fim),
       supabase.from('abastecimentos').select('funcionario_id, valor_total').gte('data', ini).lte('data', fim),
-      supabase.from('cotacoes').select('criado_por, status, ptax, juros_mes, aliquota_icms, aliquota_ir, itens:cotacao_itens(*)').gte('created_at', ini).lte('created_at', fim + 'T23:59:59'),
+      supabase.from('cotacoes').select('criado_por, status, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, itens:cotacao_itens(*)').gte('created_at', ini).lte('created_at', fim + 'T23:59:59'),
     ]).then(([v, k, a, c]) => {
       const mapa = new Map<string, Linha & { cli: Set<string> }>()
       consultores.forEach(p => mapa.set(p.id, { id: p.id, nome: p.nome_completo, realizadas: 0, agendadas: 0, atrasadas: 0, canceladas: 0, clientes: 0, km: 0, gasto: 0, cotacoes: 0, efetivadas: 0, perdidas: 0, vendido: 0, cli: new Set() }))

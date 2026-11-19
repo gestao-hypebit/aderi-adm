@@ -72,7 +72,7 @@ export default async function DashboardHome({ searchParams }: { searchParams: Se
     supabase.from('visitas').select(camposVisita, { count: 'exact' }).eq('funcionario_id', eu).eq('status', 'agendada').lt('data_visita', hoje).order('data_visita').limit(3),
     supabase.from('visitas').select('data_visita, status').eq('funcionario_id', eu).gte('data_visita', chaveMes(5) + '-01'),
     supabase.from('km_diario').select('km_inicial, km_final').eq('funcionario_id', eu).gte('data', inicio).lte('data', fim),
-    supabase.from('cotacoes').select('id, numero, status, created_at, cliente_nome, aprovacao_status, enviada_em, validade, pedido_status, motivo_perda, ptax, juros_mes, aliquota_icms, aliquota_ir, itens:cotacao_itens(*)').eq('criado_por', eu).order('created_at', { ascending: false }),
+    supabase.from('cotacoes').select('id, numero, status, created_at, cliente_nome, aprovacao_status, enviada_em, validade, pedido_status, motivo_perda, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, itens:cotacao_itens(*)').eq('criado_por', eu).order('created_at', { ascending: false }),
     supabase.from('clientes').select('id, nome').eq('responsavel_id', eu),
     supabase.from('visitas').select('cliente_id, data_visita').eq('status', 'realizada').order('data_visita', { ascending: false }),
     supabase.from('configuracoes').select('dias_followup').eq('id', 1).maybeSingle(),

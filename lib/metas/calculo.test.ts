@@ -4,8 +4,10 @@ import { calcularVenda, diasEntre, resumirVendas, PARAMETROS_VENDA_PADRAO, type 
 const r2 = (n: number | null) => (n == null ? null : Math.round(n * 100) / 100)
 
 // Caso real da planilha de setembro/2026
+// (a planilha não tem o imposto sobre a venda: fica 0 nos casos que conferem com ela)
 const casoReal: VendaCalculavel = {
   ...PARAMETROS_VENDA_PADRAO,
+  aliquota_imposto_venda: 0,
   quantidade: 16,
   preco_unitario: 2690,
   custo_unitario: 2458,
@@ -140,4 +142,17 @@ describe('resumirVendas', () => {
     expect(r.margem_liquida).toBeNull()
     expect(r.lucro_pct).toBeNull()
   })
+})
+
+describe('imposto sobre a venda', () => {
+  const com = calcularVenda({ ...casoReal, aliquota_imposto_venda: 0.01 })
+  const sem = calcularVenda(casoReal)
+  it('é 1% do faturamento', () => expect(com.imposto_venda).toBeCloseTo(16 * 2690 * 0.01, 10))
+  it('não muda o imposto sobre o lucro', () => expect(com.imposto).toBeCloseTo(sem.imposto!, 10))
+  it('sai do resultado, da base de comissão e do lucro', () => {
+    expect(com.resultado_apos_imposto!).toBeCloseTo(sem.resultado_apos_imposto! - com.imposto_venda!, 10)
+    expect(com.base_comissao!).toBeCloseTo(sem.base_comissao! - com.imposto_venda!, 10)
+    expect(com.lucro!).toBeCloseTo(com.faturamento - com.custo_total! - com.imposto! - com.imposto_venda! - com.comissao!, 10)
+  })
+  it('entra no resumo', () => expect(resumirVendas([{ ...casoReal, aliquota_imposto_venda: 0.01 }]).imposto_venda).toBeCloseTo(430.4, 10))
 })

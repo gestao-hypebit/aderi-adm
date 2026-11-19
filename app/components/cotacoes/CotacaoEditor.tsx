@@ -167,7 +167,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
         supabase.from('profiles').select('*').eq('id', user?.id ?? '').single(),
         supabase.from('produtos').select('id, nome, fornecedor, unidade, preco_tabela').eq('ativo', true).order('nome'),
         supabase.from('clientes').select('id, nome, nome_fazenda, cidade, estado, cpf_cnpj, telefone, inscricao_produtor').order('nome'),
-        supabase.from('configuracoes').select('margem_minima, validade_cotacao_dias, dias_followup').eq('id', 1).maybeSingle(),
+        supabase.from('configuracoes').select('margem_minima, validade_cotacao_dias, dias_followup, aliquota_imposto_venda').eq('id', 1).maybeSingle(),
       ])
       const conf = cfg ? { margem_minima: Number(cfg.margem_minima), validade_cotacao_dias: cfg.validade_cotacao_dias, dias_followup: cfg.dias_followup } : CONFIG_PADRAO
       setConfig(conf)
@@ -210,6 +210,8 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
         if (linhas.length > 2) setFechados(new Set(linhas.slice(1).map(l => l._k)))
       } else {
         setAutorTel(perfil?.telefone ?? '')
+        // cotação nova já nasce com o imposto sobre a venda das configurações
+        if (cfg?.aliquota_imposto_venda != null) setParam(p => ({ ...p, aliquota_venda: Number(cfg.aliquota_imposto_venda) }))
         const novo: Cabecalho = { ...CAB_VAZIO, validade: somarDias(hojeISO(), conf.validade_cotacao_dias) }
         // ?visita= (cotação gerada numa visita) e ?cliente= (ficha do cliente) já trazem o cliente
         const visitaParam = params.get('visita')
@@ -1024,6 +1026,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
               {admin && <>
                 <div><span>Custo total</span><b>{brl(tot.custo)}</b></div>
                 <div><span>Impostos</span><b>{brl(tot.imposto)}</b></div>
+                {tot.impostoVenda > 0 && <div><span style={{ paddingLeft: '.6rem' }}>dos quais s/ venda ({pct(param.aliquota_venda, 1)})</span><b>{brl(tot.impostoVenda)}</b></div>}
               </>}
               {cab.enviada_em && <div><span>Orçamento enviado em</span><b>{dataCurta(cab.enviada_em.slice(0, 10))}</b></div>}
             </div>
@@ -1076,6 +1079,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
               {admin && <>
                 <label>ICMS %<NumInput className="ui-input" pct valor={param.aliquota_icms} onChange={v => mudarParam('aliquota_icms', v)} /></label>
                 <label>IR/CSLL %<NumInput className="ui-input" pct valor={param.aliquota_ir} onChange={v => mudarParam('aliquota_ir', v)} /></label>
+                <label title="Imposto direto sobre o total da venda">Imp. s/ venda %<NumInput className="ui-input" pct valor={param.aliquota_venda} onChange={v => mudarParam('aliquota_venda', v)} /></label>
               </>}
               <label style={{ gridColumn: '1/-1' }}>Validade do orçamento<input type="date" className="ui-input" value={cab.validade} onChange={e => mudarCab('validade', e.target.value)} /></label>
             </div>

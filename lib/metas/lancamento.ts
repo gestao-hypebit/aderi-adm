@@ -9,7 +9,7 @@ import { faltandoNaVenda, type VendaRow } from './vendas'
 export type CamposEditaveis = Pick<VendaRow,
   'data' | 'dav' | 'cliente' | 'produto' | 'quantidade' | 'preco_unitario' | 'faturamento' | 'grupo_id' | 'consultor_id' |
   'modalidade' | 'tipo' | 'custo_unitario' | 'frete_unitario' | 'desconto_unitario' | 'data_pagamento_compra' |
-  'data_recebimento' | 'aliquota_imposto' | 'toneladas' | 'observacao' | 'cancelada'>
+  'data_recebimento' | 'aliquota_imposto' | 'aliquota_imposto_venda' | 'toneladas' | 'observacao' | 'cancelada'>
 
 // Completa a edição com o que a planilha recalcularia:
 //  · qtd ou unitário mudou → faturamento = qtd × unitário [G = E × F]. Com qtd 0 (venda direta

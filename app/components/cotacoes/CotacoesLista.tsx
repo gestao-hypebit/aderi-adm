@@ -143,7 +143,7 @@ export default function CotacoesLista({ base, fase = 'cotacoes' }: { base: strin
         supabase.from('profiles').select('*').eq('id', user?.id ?? '').single(),
         supabase
           .from('cotacoes')
-          .select('id, numero, status, cliente_nome, empresa_rural, cidade, created_at, criado_por, ptax, juros_mes, aliquota_icms, aliquota_ir, aprovacao_status, enviada_em, validade, pedido_status, pagamento_status, motivo_perda, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
+          .select('id, numero, status, cliente_nome, empresa_rural, cidade, created_at, criado_por, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, aprovacao_status, enviada_em, validade, pedido_status, pagamento_status, motivo_perda, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
           .order('created_at', { ascending: false }),
         supabase.from('configuracoes').select('margem_minima, validade_cotacao_dias, dias_followup').eq('id', 1).maybeSingle(),
       ])

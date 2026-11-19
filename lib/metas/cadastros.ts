@@ -22,7 +22,7 @@ export async function carregarCadastros(supabase: SupabaseClient): Promise<Dados
     supabase.from('grupos_produto').select('*').order('ordem'),
     supabase.from('consultores_comerciais').select('*').order('nome'),
     supabase.from('mapeamento_nomes').select('tipo, texto_original, valor'),
-    supabase.from('configuracoes').select('meta_juros_mes, meta_aliquota_imposto, meta_fator_comissao, meta_limite_amarelo, meta_limite_verde').eq('id', 1).maybeSingle(),
+    supabase.from('configuracoes').select('meta_juros_mes, meta_aliquota_imposto, aliquota_imposto_venda, meta_fator_comissao, meta_limite_amarelo, meta_limite_verde').eq('id', 1).maybeSingle(),
   ])
   const erro = u.error ?? g.error ?? c.error ?? m.error ?? cfg.error
   if (erro) throw erro
@@ -34,6 +34,7 @@ export async function carregarCadastros(supabase: SupabaseClient): Promise<Dados
     config: {
       taxa_juros_mensal: Number(cfg.data?.meta_juros_mes ?? PARAMETROS_VENDA_PADRAO.taxa_juros_mensal),
       aliquota_imposto: Number(cfg.data?.meta_aliquota_imposto ?? PARAMETROS_VENDA_PADRAO.aliquota_imposto),
+      aliquota_imposto_venda: Number(cfg.data?.aliquota_imposto_venda ?? PARAMETROS_VENDA_PADRAO.aliquota_imposto_venda),
       fator_comissao: Number(cfg.data?.meta_fator_comissao ?? PARAMETROS_VENDA_PADRAO.fator_comissao),
       limite_amarelo: Number(cfg.data?.meta_limite_amarelo ?? 0.7),
       limite_verde: Number(cfg.data?.meta_limite_verde ?? 1),

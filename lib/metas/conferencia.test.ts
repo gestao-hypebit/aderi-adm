@@ -38,7 +38,7 @@ describe.skipIf(!temPlanilhas)('cálculo × planilhas mensais, linha a linha', (
       const wb = new ExcelJS.Workbook()
       await wb.xlsx.readFile(path.join(PASTA, f))
       const ws = wb.worksheets[0]
-      for (const { venda: v } of resolverLeitura(planilhaAd.ler(wb, f), CAD, PARAMETROS_VENDA_PADRAO).validas) {
+      for (const { venda: v } of resolverLeitura(planilhaAd.ler(wb, f), CAD, { ...PARAMETROS_VENDA_PADRAO, aliquota_imposto_venda: 0 }).validas) {
         const c = calcularVenda(v)
         const id = `${f.slice(0, 3)} L${v.linha_origem}`
         if (c.custo_pendente || EXCECOES.has(id)) continue

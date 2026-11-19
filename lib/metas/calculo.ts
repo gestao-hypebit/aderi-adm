@@ -6,6 +6,7 @@
 export type ParametrosVenda = {
   taxa_juros_mensal: number // [T22] ex.: 0,022 = 2,2% a.m.
   aliquota_imposto: number  // [AA] sobre o resultado bruto
+  aliquota_imposto_venda: number // imposto direto sobre o faturamento (1%); não está na planilha AD
   fator_comissao: number    // % comissão = margem líquida × fator
 }
 
@@ -32,7 +33,8 @@ export type ResultadoVenda = {
   custo_total: number | null
   resultado_bruto: number | null
   margem_bruta: number | null
-  imposto: number | null
+  imposto: number | null          // sobre o resultado bruto
+  imposto_venda: number | null    // sobre o faturamento
   resultado_apos_imposto: number | null
   margem_liquida: number | null
   base_comissao: number | null
@@ -42,7 +44,7 @@ export type ResultadoVenda = {
   lucro_pct: number | null
 }
 
-export const PARAMETROS_VENDA_PADRAO: ParametrosVenda = { taxa_juros_mensal: 0.022, aliquota_imposto: 0.3, fator_comissao: 0.1 }
+export const PARAMETROS_VENDA_PADRAO: ParametrosVenda = { taxa_juros_mensal: 0.022, aliquota_imposto: 0.3, aliquota_imposto_venda: 0.01, fator_comissao: 0.1 }
 
 // Divisão por zero retorna vazio, não erro
 const div = (a: number | null, b: number | null) => (a == null || !b ? null : a / b)
@@ -70,7 +72,7 @@ export function calcularVenda(v: VendaCalculavel): ResultadoVenda {
   if (pendente) {
     return {
       faturamento, custo_pendente: true, custo_unit_total: null, total_compra: null, dias_financiamento: dias,
-      custo_financeiro: null, custo_total: null, resultado_bruto: null, margem_bruta: null, imposto: null,
+      custo_financeiro: null, custo_total: null, resultado_bruto: null, margem_bruta: null, imposto: null, imposto_venda: null,
       resultado_apos_imposto: null, margem_liquida: null, base_comissao: null, percentual_comissao: null,
       comissao: null, lucro: null, lucro_pct: null,
     }
@@ -85,13 +87,15 @@ export function calcularVenda(v: VendaCalculavel): ResultadoVenda {
   const resultadoBruto = faturamento - custoTotal
   // TODO(cliente): o imposto fica negativo quando a venda dá prejuízo (igual à planilha). Confirmar.
   const imposto = resultadoBruto * (v.aliquota_imposto || 0)
-  const resultadoAposImposto = resultadoBruto - imposto
+  // Imposto sobre a venda: não abate a base do imposto sobre o lucro (escolha nossa, a confirmar)
+  const impostoVenda = faturamento * (v.aliquota_imposto_venda || 0)
+  const resultadoAposImposto = resultadoBruto - imposto - impostoVenda
   const margemLiquida = div(resultadoAposImposto, faturamento)
-  const baseComissao = (faturamento - imposto - custoFinanceiro) - q * (frete + desconto)
+  const baseComissao = (faturamento - imposto - impostoVenda - custoFinanceiro) - q * (frete + desconto)
   // TODO(cliente): confirmar a regra de comissão (margem líquida × 10%).
   const percentualComissao = margemLiquida == null ? null : margemLiquida * (v.fator_comissao || 0)
   const comissao = percentualComissao == null ? null : baseComissao * percentualComissao
-  const lucro = comissao == null ? null : faturamento - custoTotal - imposto - comissao
+  const lucro = comissao == null ? null : faturamento - custoTotal - imposto - impostoVenda - comissao
 
   return {
     faturamento,
@@ -104,6 +108,7 @@ export function calcularVenda(v: VendaCalculavel): ResultadoVenda {
     resultado_bruto: resultadoBruto,
     margem_bruta: div(resultadoBruto, faturamento),
     imposto,
+    imposto_venda: impostoVenda,
     resultado_apos_imposto: resultadoAposImposto,
     margem_liquida: margemLiquida,
     base_comissao: baseComissao,
@@ -123,6 +128,7 @@ export type ResumoVendas = {
   faturamento_com_custo: number
   custo_total: number
   imposto: number
+  imposto_venda: number
   comissao: number
   lucro: number
   margem_liquida: number | null
@@ -130,7 +136,7 @@ export type ResumoVendas = {
 }
 
 export function resumirVendas(vendas: VendaCalculavel[]): ResumoVendas {
-  const r = { realizado: 0, qtd_vendas: 0, qtd_custo_pendente: 0, faturamento_com_custo: 0, custo_total: 0, imposto: 0, comissao: 0, lucro: 0, resultado_apos_imposto: 0 }
+  const r = { realizado: 0, qtd_vendas: 0, qtd_custo_pendente: 0, faturamento_com_custo: 0, custo_total: 0, imposto: 0, imposto_venda: 0, comissao: 0, lucro: 0, resultado_apos_imposto: 0 }
   for (const v of vendas) {
     if (v.cancelada) continue
     const c = calcularVenda(v)
@@ -140,6 +146,7 @@ export function resumirVendas(vendas: VendaCalculavel[]): ResumoVendas {
     r.faturamento_com_custo += c.faturamento
     r.custo_total += c.custo_total ?? 0
     r.imposto += c.imposto ?? 0
+    r.imposto_venda += c.imposto_venda ?? 0
     r.comissao += c.comissao ?? 0
     r.lucro += c.lucro ?? 0
     r.resultado_apos_imposto += c.resultado_apos_imposto ?? 0

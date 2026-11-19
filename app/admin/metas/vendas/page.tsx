@@ -61,16 +61,16 @@ export default function VendasPage() {
       nome: 'Vendas',
       colunas: [col('Data', 'data'), col('Mês ref.'), col('DAV'), col('Cliente'), col('Produto'), col('Qtd', 'num'), col('Unitário', 'brl'), col('Faturamento', 'brl'),
         col('Grupo'), col('Consultor'), col('Unidade'), col('Modalidade'), col('Tipo'), col('Toneladas', 'num'), col('Custo unit.', 'brl'), col('Frete unit.', 'brl'),
-        col('Desc. unit.', 'brl'), col('Custo total', 'brl'), col('Custo financeiro', 'brl'), col('Imposto', 'brl'), col('Comissão', 'brl'), col('Lucro', 'brl'),
+        col('Desc. unit.', 'brl'), col('Custo total', 'brl'), col('Custo financeiro', 'brl'), col('Imposto lucro', 'brl'), col('Imposto venda', 'brl'), col('Comissão', 'brl'), col('Lucro', 'brl'),
         col('Margem líquida', 'pct'), col('Situação')],
       linhas: vendas.map(v => {
         const c = calcularVenda(v)
         return [v.data, competenciaBR(v.competencia), v.dav, v.cliente, v.produto, v.quantidade, v.preco_unitario, v.faturamento,
           grupo(v.grupo_id), consultor(v.consultor_id), unidade(v.unidade_id), MODALIDADE_ROTULO[v.modalidade ?? ''] ?? '', v.tipo, v.toneladas,
-          v.custo_unitario, v.frete_unitario, v.desconto_unitario, c.custo_total, c.custo_financeiro, c.imposto, c.comissao, c.lucro,
+          v.custo_unitario, v.frete_unitario, v.desconto_unitario, c.custo_total, c.custo_financeiro, c.imposto, c.imposto_venda, c.comissao, c.lucro,
           c.margem_liquida, v.cancelada ? 'Cancelada' : faltandoNaVenda(v).length ? `A completar: ${faltandoNaVenda(v).join(', ')}` : c.custo_pendente ? 'Custo pendente' : '']
       }),
-      total: ['Total', null, null, null, null, null, null, resumo.realizado, null, null, null, null, null, null, null, null, null, null, null, resumo.imposto, resumo.comissao, resumo.lucro, resumo.margem_liquida, null],
+      total: ['Total', null, null, null, null, null, null, resumo.realizado, null, null, null, null, null, null, null, null, null, null, null, resumo.imposto, resumo.imposto_venda, resumo.comissao, resumo.lucro, resumo.margem_liquida, null],
     }])
   }
 

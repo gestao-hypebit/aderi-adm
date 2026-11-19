@@ -31,3 +31,18 @@ describe('custo da cotação', () => {
     expect(itemDoBanco({ produto_nome: 'P' }).descarga).toBe(0)
   })
 })
+
+describe('imposto sobre a venda na cotação', () => {
+  const sem = { ...PARAMETROS_PADRAO, aliquota_venda: 0 }
+  it('é 1% do total da venda e entra nos impostos', () => {
+    const c = calcularItem(item(), PARAMETROS_PADRAO)
+    expect(c.impVendaTotal).toBeCloseTo(2000 * 0.01)
+    expect(c.impostoTotal).toBeCloseTo(calcularItem(item(), sem).impostoTotal + 20)
+    expect(c.resultadoLiquido).toBeCloseTo(calcularItem(item(), sem).resultadoLiquido - 20)
+    expect(c.margemLiquida).toBeCloseTo(calcularItem(item(), sem).margemLiquida - 0.01)
+  })
+  it('preço mínimo considera o imposto sobre a venda', () => {
+    const r = precoMinimo(item(), PARAMETROS_PADRAO, 0.05)!
+    expect(calcularItem(item({ preco_cliente: r }), PARAMETROS_PADRAO).margemLiquida).toBeCloseTo(0.05)
+  })
+})

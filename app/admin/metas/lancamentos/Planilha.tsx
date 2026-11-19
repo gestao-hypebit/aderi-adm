@@ -140,7 +140,8 @@ function montarColunas(dados: DadosCadastro, opcoes: Opcoes): Coluna[] {
     colNum('desc', 'Desc. unit.', v => v.desconto_unitario),
     colData('pgto', 'Pgto comp.', v => v.data_pagamento_compra),
     colData('receb', 'Pgto receb.', v => v.data_recebimento),
-    colNum('imp', 'Imp. %', v => v.aliquota_imposto * 100),
+    colNum('imp', 'Imp. lucro %', v => v.aliquota_imposto * 100),
+    colNum('impVenda', 'Imp. venda %', v => v.aliquota_imposto_venda * 100),
     colNum('ton', 'Ton.', v => v.toneladas),
     colCalc('custoTotalUnit', 'Custo unit. total', c => c.custo_unit_total, { inicioGrupo: true }),
     colCalc('compra', 'Total compra', c => c.total_compra),
@@ -149,7 +150,8 @@ function montarColunas(dados: DadosCadastro, opcoes: Opcoes): Coluna[] {
     colCalc('total', 'Total R$', c => c.custo_total),
     colCalc('bruto', 'Result. bruto', c => c.resultado_bruto),
     colCalcPct('mBruta', 'Mar. bruta', c => c.margem_bruta),
-    colCalc('imposto', 'Imposto', c => c.imposto),
+    colCalc('imposto', 'Imp. lucro', c => c.imposto),
+    colCalc('impostoVenda', 'Imp. venda', c => c.imposto_venda),
     colCalc('result', 'Result.', c => c.resultado_apos_imposto),
     colCalcPct('mLiq', 'Marg. %', c => c.margem_liquida),
     colCalc('base', 'Base comiss.', c => c.base_comissao),
@@ -222,8 +224,9 @@ const Linha = memo(function Linha({ v, i, mes, status, selecionada, calculos, fe
       <td><DataCel valor={v.data_pagamento_compra} nav={nav(14)} onSalvar={s => ed({ data_pagamento_compra: s })} /></td>
       <td><DataCel valor={v.data_recebimento} nav={nav(15)} onSalvar={s => ed({ data_recebimento: s })} /></td>
       <td><NumInput className="lc-in lc-num" valor={v.aliquota_imposto} pct onChange={n => ed({ aliquota_imposto: n })} inputProps={{ 'data-nav': nav(16), style: { width: 56 } }} /></td>
+      <td><NumInput className="lc-in lc-num" valor={v.aliquota_imposto_venda} pct onChange={n => ed({ aliquota_imposto_venda: n })} inputProps={{ 'data-nav': nav(17), style: { width: 56 } }} /></td>
       <td>{ehFert
-        ? <NumInput className="lc-in lc-num" valor={v.toneladas ?? 0} casas={3} onChange={n => ed({ toneladas: n || null })} inputProps={{ 'data-nav': nav(17), style: { width: 72 } }} />
+        ? <NumInput className="lc-in lc-num" valor={v.toneladas ?? 0} casas={3} onChange={n => ed({ toneladas: n || null })} inputProps={{ 'data-nav': nav(18), style: { width: 72 } }} />
         : vazio}</td>
       {calculos && <>
         <td className="lc-calc lc-grupo-ini">{calc(c.custo_unit_total)}</td>
@@ -234,6 +237,7 @@ const Linha = memo(function Linha({ v, i, mes, status, selecionada, calculos, fe
         <td className="lc-calc">{calc(c.resultado_bruto)}</td>
         <td className="lc-calc">{calc(c.margem_bruta, 'pct')}</td>
         <td className="lc-calc">{calc(c.imposto)}</td>
+        <td className="lc-calc">{calc(c.imposto_venda)}</td>
         <td className="lc-calc">{calc(c.resultado_apos_imposto)}</td>
         <td className="lc-calc">{calc(c.margem_liquida, 'pct')}</td>
         <td className="lc-calc">{calc(c.base_comissao)}</td>
@@ -420,12 +424,12 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
           faturamento: base.faturamento, grupo_id: base.grupo_id, consultor_id: base.consultor_id, modalidade: base.modalidade, tipo: base.tipo,
           custo_unitario: base.custo_unitario, frete_unitario: base.frete_unitario, desconto_unitario: base.desconto_unitario,
           data_pagamento_compra: base.data_pagamento_compra, data_recebimento: base.data_recebimento, toneladas: base.toneladas,
-          taxa_juros_mensal: base.taxa_juros_mensal, aliquota_imposto: base.aliquota_imposto, fator_comissao: base.fator_comissao,
+          taxa_juros_mensal: base.taxa_juros_mensal, aliquota_imposto: base.aliquota_imposto, aliquota_imposto_venda: base.aliquota_imposto_venda, fator_comissao: base.fator_comissao,
           vendedor_codigo: base.vendedor_codigo,
         }
       : {
           data: dataPadrao(mes, hojeSP()), competencia: `${mes}-01`, cliente: '', produto: '', quantidade: 0, preco_unitario: 0, faturamento: 0,
-          modalidade: 'VERDE_AGRO', taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, fator_comissao: dados.config.fator_comissao,
+          modalidade: 'VERDE_AGRO', taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, aliquota_imposto_venda: dados.config.aliquota_imposto_venda, fator_comissao: dados.config.fator_comissao,
         }
     const { data, error } = await supabase.from('vendas').insert(linha).select('*').single()
     if (error || !data) { setErro(`Não foi possível criar a linha. (${error?.message ?? ''})`); return }
@@ -522,7 +526,7 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
 
   const resumo = useMemo(() => resumirMes(vendas, dados, fertilizantesId), [vendas, dados, fertilizantesId])
   const totaisVisiveis = useMemo(() => {
-    const t = { qtd: 0, fat: 0, compra: 0, fin: 0, custo: 0, imposto: 0, comissao: 0, lucro: 0, ton: 0 }
+    const t = { qtd: 0, fat: 0, compra: 0, fin: 0, custo: 0, imposto: 0, impostoVenda: 0, comissao: 0, lucro: 0, ton: 0 }
     for (const v of visiveis) {
       if (v.cancelada) continue
       const c = calcularVenda(v)
@@ -533,6 +537,7 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
       t.fin += c.custo_financeiro ?? 0
       t.custo += c.custo_total ?? 0
       t.imposto += c.imposto ?? 0
+      t.impostoVenda += c.imposto_venda ?? 0
       t.comissao += c.comissao ?? 0
       t.lucro += c.lucro ?? 0
     }
@@ -551,14 +556,14 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
       colunas: [col('Data', 'data'), col('DAV'), col('Cliente'), col('Produto'), col('Qtd', 'num'), col('Unit R$', 'brl'), col('Faturamento', 'brl'), col('Grupo'), col('Consultor'),
         col('Modalidade'), col('D/C'), col('Custo unit.', 'brl'), col('Frete unit.', 'brl'), col('Desc. unit.', 'brl'), col('Pgto comp.', 'data'), col('Pgto receb.', 'data'),
         col('Custo unit. total', 'brl'), col('Total compra', 'brl'), col('Dias fin.', 'num'), col('Total fin.', 'brl'), col('Total R$', 'brl'), col('Result. bruto', 'brl'),
-        col('Mar. bruta', 'pct'), col('Imposto %', 'pct'), col('Imposto', 'brl'), col('Result.', 'brl'), col('Marg. %', 'pct'), col('Base comiss.', 'brl'), col('Com. %', 'pct'),
+        col('Mar. bruta', 'pct'), col('Imposto lucro %', 'pct'), col('Imposto lucro', 'brl'), col('Imposto venda %', 'pct'), col('Imposto venda', 'brl'), col('Result.', 'brl'), col('Marg. %', 'pct'), col('Base comiss.', 'brl'), col('Com. %', 'pct'),
         col('Vlr com.', 'brl'), col('Lucro', 'brl'), col('% cont.', 'pct'), col('Toneladas', 'num'), col('Situação')],
       linhas: vendas.map(v => {
         const c = calcularVenda(v)
         const falta = faltandoNaVenda(v)
         return [v.data, v.dav, v.cliente, v.produto, v.quantidade, v.preco_unitario, v.faturamento, nomeG(v.grupo_id), nomeC(v.consultor_id),
           v.modalidade ? MODALIDADE_ROTULO[v.modalidade] : '', v.tipo, v.custo_unitario, v.frete_unitario, v.desconto_unitario, v.data_pagamento_compra, v.data_recebimento,
-          c.custo_unit_total, c.total_compra, c.dias_financiamento, c.custo_financeiro, c.custo_total, c.resultado_bruto, c.margem_bruta, v.aliquota_imposto, c.imposto,
+          c.custo_unit_total, c.total_compra, c.dias_financiamento, c.custo_financeiro, c.custo_total, c.resultado_bruto, c.margem_bruta, v.aliquota_imposto, c.imposto, v.aliquota_imposto_venda, c.imposto_venda,
           c.resultado_apos_imposto, c.margem_liquida, c.base_comissao, c.percentual_comissao, c.comissao, c.lucro, c.lucro_pct, v.toneladas,
           v.cancelada ? 'Cancelada' : falta.length ? `A completar: ${falta.join(', ')}` : c.custo_pendente ? 'Custo pendente' : '']
       }),
@@ -780,10 +785,10 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
                   <td className="lc-fixa" /><td colSpan={4}>Total {visiveis.length !== vendas.length ? `(${visiveis.length} linhas filtradas)` : ''}</td>
                   <td style={{ textAlign: 'right' }}>{totaisVisiveis.qtd.toLocaleString('pt-BR', { maximumFractionDigits: 3 })}</td><td />
                   <td style={{ textAlign: 'right' }}>{num(totaisVisiveis.fat)}</td>
-                  <td colSpan={10} /><td style={{ textAlign: 'right' }}>{totaisVisiveis.ton ? totaisVisiveis.ton.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : ''}</td>
+                  <td colSpan={11} /><td style={{ textAlign: 'right' }}>{totaisVisiveis.ton ? totaisVisiveis.ton.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : ''}</td>
                   {calculos && <>
                     <td /><td style={{ textAlign: 'right' }}>{num(totaisVisiveis.compra)}</td><td /><td style={{ textAlign: 'right' }}>{num(totaisVisiveis.fin)}</td>
-                    <td style={{ textAlign: 'right' }}>{num(totaisVisiveis.custo)}</td><td colSpan={2} /><td style={{ textAlign: 'right' }}>{num(totaisVisiveis.imposto)}</td>
+                    <td style={{ textAlign: 'right' }}>{num(totaisVisiveis.custo)}</td><td colSpan={2} /><td style={{ textAlign: 'right' }}>{num(totaisVisiveis.imposto)}</td><td style={{ textAlign: 'right' }}>{num(totaisVisiveis.impostoVenda)}</td>
                     <td colSpan={4} /><td style={{ textAlign: 'right' }}>{num(totaisVisiveis.comissao)}</td><td style={{ textAlign: 'right' }}>{num(totaisVisiveis.lucro)}</td><td />
                   </>}
                   <td />

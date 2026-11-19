@@ -115,8 +115,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Search
     supabase.from('visitas').select(camposVisita).eq('status', 'agendada').gt('data_visita', hoje).order('data_visita').limit(5).match(porFunc),
     supabase.from('visitas').select(camposVisita, { count: 'exact' }).eq('status', 'agendada').lt('data_visita', hoje).order('data_visita').limit(3).match(porFunc),
     supabase.from('visitas').select('cliente_id, data_visita').eq('status', 'realizada').order('data_visita', { ascending: false }),
-    supabase.from('cotacoes').select('status, aprovacao_status, criado_por, ptax, juros_mes, aliquota_icms, aliquota_ir, itens:cotacao_itens(*)').gte('created_at', inicio).lte('created_at', fim + 'T23:59:59').match(porAutor),
-    supabase.from('cotacoes').select('status, ptax, juros_mes, aliquota_icms, aliquota_ir, itens:cotacao_itens(*)').eq('status', 'efetivada').gte('created_at', antIni).lte('created_at', antFim + 'T23:59:59').match(porAutor),
+    supabase.from('cotacoes').select('status, aprovacao_status, criado_por, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, itens:cotacao_itens(*)').gte('created_at', inicio).lte('created_at', fim + 'T23:59:59').match(porAutor),
+    supabase.from('cotacoes').select('status, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, itens:cotacao_itens(*)').eq('status', 'efetivada').gte('created_at', antIni).lte('created_at', antFim + 'T23:59:59').match(porAutor),
     supabase.from('cotacoes').select('id, numero, cliente_nome, autor:profiles!cotacoes_criado_por_fkey(nome_completo)').eq('aprovacao_status', 'pendente').order('updated_at', { ascending: false }).limit(5).match(porAutor),
   ])
 

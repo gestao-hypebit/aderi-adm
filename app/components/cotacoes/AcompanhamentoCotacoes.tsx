@@ -82,7 +82,7 @@ export default function AcompanhamentoCotacoes({ base, voltar }: Props) {
     const [{ data: perfil }, { data }, { data: cfg }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', user?.id ?? '').single(),
       supabase.from('cotacoes')
-        .select('id, numero, status, aprovacao_status, criado_por, cliente_nome, created_at, updated_at, enviada_em, aprovado_em, aprovacao_pedida_em, efetivada_em, perdida_em, motivo_perda, ptax, juros_mes, aliquota_icms, aliquota_ir, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
+        .select('id, numero, status, aprovacao_status, criado_por, cliente_nome, created_at, updated_at, enviada_em, aprovado_em, aprovacao_pedida_em, efetivada_em, perdida_em, motivo_perda, ptax, juros_mes, aliquota_icms, aliquota_ir, aliquota_venda, autor:profiles!cotacoes_criado_por_fkey(nome_completo), itens:cotacao_itens(*)')
         .gte('created_at', periodo.inicio).lte('created_at', periodo.fim + 'T23:59:59')
         .order('created_at', { ascending: false }),
       supabase.from('configuracoes').select('dias_followup').eq('id', 1).maybeSingle(),

@@ -16,7 +16,7 @@ export default function ConfiguracoesMetasPage() {
   const supabase = createClient()
   const [dados, setDados] = useState<DadosCadastro | null>(null) // null até carregar
   const [perfis, setPerfis] = useState<Perfil[]>([])
-  const [params, setParams] = useState({ juros: 0, imposto: 0, fator: 0, amarelo: 0, verde: 0 })
+  const [params, setParams] = useState({ juros: 0, imposto: 0, impostoVenda: 0, fator: 0, amarelo: 0, verde: 0 })
   const [grupos, setGrupos] = useState<Grupo[]>([])
   const [consultores, setConsultores] = useState<Consultor[]>([])
   const [unidades, setUnidades] = useState<Unidade[]>([])
@@ -28,7 +28,7 @@ export default function ConfiguracoesMetasPage() {
   useEffect(() => {
     carregarCadastros(supabase).then(d => {
       setDados(d)
-      setParams({ juros: d.config.taxa_juros_mensal, imposto: d.config.aliquota_imposto, fator: d.config.fator_comissao, amarelo: d.config.limite_amarelo, verde: d.config.limite_verde })
+      setParams({ juros: d.config.taxa_juros_mensal, imposto: d.config.aliquota_imposto, impostoVenda: d.config.aliquota_imposto_venda, fator: d.config.fator_comissao, amarelo: d.config.limite_amarelo, verde: d.config.limite_verde })
       setGrupos(d.grupos); setConsultores(d.consultores); setUnidades(d.unidades)
     }).catch(() => setErro('Não foi possível carregar as configurações.'))
     supabase.from('profiles').select('id, nome_completo').order('nome_completo').then(({ data }) => setPerfis(data ?? []))
@@ -47,7 +47,7 @@ export default function ConfiguracoesMetasPage() {
   const salvarParametros = () => {
     if (params.amarelo >= params.verde) { setErro('O limite do amarelo precisa ser menor que o do verde.'); return }
     executar('params', async () => [await supabase.from('configuracoes').update({
-      meta_juros_mes: params.juros, meta_aliquota_imposto: params.imposto, meta_fator_comissao: params.fator,
+      meta_juros_mes: params.juros, meta_aliquota_imposto: params.imposto, aliquota_imposto_venda: params.impostoVenda, meta_fator_comissao: params.fator,
       meta_limite_amarelo: params.amarelo, meta_limite_verde: params.verde, updated_at: new Date().toISOString(),
     }).eq('id', 1)])
   }
@@ -113,7 +113,8 @@ export default function ConfiguracoesMetasPage() {
         <div className="ui-hint" style={{ marginBottom: '.9rem' }}>Gravados em cada venda no lançamento ou na importação: mudar aqui não altera vendas já lançadas.</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '0 1rem' }}>
           {campoPct('Juros ao mês', 'juros', 'Custo financeiro da compra até o recebimento')}
-          {campoPct('Alíquota de imposto', 'imposto', 'Sobre o resultado bruto')}
+          {campoPct('Imposto sobre o lucro', 'imposto', 'Sobre o resultado bruto')}
+          {campoPct('Imposto sobre a venda', 'impostoVenda', 'Sobre o faturamento; vale também para novas cotações')}
           {campoPct('Fator de comissão', 'fator', '% comissão = margem líquida × fator')}
           {campoPct('Amarelo a partir de', 'amarelo', 'Abaixo disso, vermelho')}
           {campoPct('Verde a partir de', 'verde', 'Meta atingida')}

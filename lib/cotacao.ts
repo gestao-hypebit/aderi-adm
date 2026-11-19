@@ -6,6 +6,7 @@ export type ParametrosCotacao = {
   juros_mes: number     // [L15] financeiro mês (ex.: 0,022 = 2,2%)
   aliquota_icms: number // 5% fixo nas fórmulas de ICMS
   aliquota_ir: number   // [AA15] I.R./CSLL sobre o resultado
+  aliquota_venda: number // imposto direto sobre o total da venda (1%); não está na planilha 001
 }
 
 export type ItemCotacao = {
@@ -28,7 +29,7 @@ export type ItemCotacao = {
   vencimento_obs: boolean     // "Vide OBS": pagamento em parcelas descritas na observação
 }
 
-export const PARAMETROS_PADRAO: ParametrosCotacao = { ptax: 1, juros_mes: 0.022, aliquota_icms: 0.05, aliquota_ir: 0.3 }
+export const PARAMETROS_PADRAO: ParametrosCotacao = { ptax: 1, juros_mes: 0.022, aliquota_icms: 0.05, aliquota_ir: 0.3, aliquota_venda: 0.01 }
 
 export function itemVazio(): ItemCotacao {
   return {
@@ -68,7 +69,8 @@ export function calcularItem(it: ItemCotacao, p: ParametrosCotacao) {
   // para não distorcer quando há desconto ou PTAX diferente de 1.
   const icmsUnit = R * p.aliquota_icms - precoLiquido * p.aliquota_icms
   const irUnit = resultadoUnit * p.aliquota_ir                                                // [AA]
-  const impostoUnit = icmsUnit + irUnit                                                       // [AB]
+  const impVendaUnit = R * (p.aliquota_venda || 0)                                            // sobre o faturamento
+  const impostoUnit = icmsUnit + irUnit + impVendaUnit                                        // [AB] + imposto sobre a venda
 
   const margemBruta = div(R - custoUnitario - financiamento - R * (it.comissao || 0), R)            // [U]
   const margemLiquida = div(R - custoUnitario - financiamento - impostoUnit - R * (it.comissao || 0), R) // [V]
@@ -78,7 +80,8 @@ export function calcularItem(it: ItemCotacao, p: ParametrosCotacao) {
   const resultadoTotal = total - custoUnitario * q                                            // [AF]
   const icmsTotal = total * p.aliquota_icms - precoLiquido * q * p.aliquota_icms              // [AG]
   const irTotal = resultadoTotal * p.aliquota_ir                                              // [AH]
-  const impostoTotal = icmsTotal + irTotal                                                    // [AI]
+  const impVendaTotal = total * (p.aliquota_venda || 0)
+  const impostoTotal = icmsTotal + irTotal + impVendaTotal                                    // [AI] + imposto sobre a venda
 
   const compraTotal = precoLiquido * q
   const freteTotal = (it.frete || 0) * q
@@ -90,8 +93,8 @@ export function calcularItem(it: ItemCotacao, p: ParametrosCotacao) {
 
   return {
     precoLiquido, custoUnitario, baseFinanc, prazoDias, financiamento, baseCusto, precoSugerido, total,
-    resultadoUnit, icmsUnit, irUnit, impostoUnit, margemBruta, margemLiquida, diferenca,
-    resultadoTotal, icmsTotal, irTotal, impostoTotal,
+    resultadoUnit, icmsUnit, irUnit, impVendaUnit, impostoUnit, margemBruta, margemLiquida, diferenca,
+    resultadoTotal, icmsTotal, irTotal, impVendaTotal, impostoTotal,
     pctImpostoResultado: div(impostoTotal, resultadoTotal), pctImpostoVenda: div(impostoTotal, total),
     compraTotal, freteTotal, descargaTotal, financTotal, comissaoTotal, custoTotal, resultadoLiquido,
     pctResultado: div(resultadoLiquido, total),
@@ -115,6 +118,7 @@ export function calcularTotais(itens: ItemCotacao[], p: ParametrosCotacao) {
     financiamento: soma(c => c.financTotal),
     comissao: soma(c => c.comissaoTotal),
     imposto: soma(c => c.impostoTotal),
+    impostoVenda: soma(c => c.impVendaTotal),
     custo: soma(c => c.custoTotal),
     resultado,
     pctResultado: div(resultado, venda),
@@ -198,15 +202,15 @@ export function itemDoBanco(r: LinhaBanco): ItemCotacao {
 }
 
 export function parametrosDoBanco(r: LinhaBanco): ParametrosCotacao {
-  return { ptax: n(r.ptax), juros_mes: n(r.juros_mes), aliquota_icms: n(r.aliquota_icms), aliquota_ir: n(r.aliquota_ir) }
+  return { ptax: n(r.ptax), juros_mes: n(r.juros_mes), aliquota_icms: n(r.aliquota_icms), aliquota_ir: n(r.aliquota_ir), aliquota_venda: n(r.aliquota_venda) }
 }
 
 // ── Margem mínima ─────────────────────────────────────────
 // Preço de venda que zera a diferença para a margem líquida mínima.
-// Da fórmula [V]: R·(1 − icms − ir − comissão − mín) = H + I + O − H·icms − (H + I)·ir
+// Da fórmula [V]: R·(1 − icms − ir − imp. venda − comissão − mín) = H + I + O − H·icms − (H + I)·ir
 export function precoMinimo(it: ItemCotacao, p: ParametrosCotacao, margemMinima: number) {
   const c = calcularItem(it, p)
-  const divisor = 1 - p.aliquota_icms - p.aliquota_ir - (it.comissao || 0) - margemMinima
+  const divisor = 1 - p.aliquota_icms - p.aliquota_ir - (p.aliquota_venda || 0) - (it.comissao || 0) - margemMinima
   if (divisor <= 0) return null
   const custo = c.custoUnitario + c.financiamento - c.precoLiquido * p.aliquota_icms - c.custoUnitario * p.aliquota_ir
   return Math.max(0, custo / divisor)

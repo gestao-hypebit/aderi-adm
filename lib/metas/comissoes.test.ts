@@ -11,7 +11,7 @@ const venda = (p: Partial<VendaRow> = {}): VendaRow => ({
   id: String(++seq), data: '2026-10-05', competencia: '2026-10-01', dav: 'D1', cliente: 'Cliente', cliente_id: null, produto: 'Produto', produto_id: null,
   quantidade: 10, preco_unitario: 100, faturamento: 1000, grupo_id: 1, consultor_id: 'g', unidade_id: 1, modalidade: 'VERDE_AGRO', tipo: 'CONV', cancelada: false,
   custo_unitario: 70, frete_unitario: 0, desconto_unitario: 0, data_pagamento_compra: null, data_recebimento: null, toneladas: null,
-  taxa_juros_mensal: 0.022, aliquota_imposto: 0.3, fator_comissao: 0.1, cotacao_id: null, importacao_id: null, linha_origem: null, observacao: null,
+  taxa_juros_mensal: 0.022, aliquota_imposto: 0.3, aliquota_imposto_venda: 0, fator_comissao: 0.1, cotacao_id: null, importacao_id: null, linha_origem: null, observacao: null,
   cliente_codigo: null, produto_codigo: null, vendedor_codigo: null, created_at: '', ...p,
 })
 

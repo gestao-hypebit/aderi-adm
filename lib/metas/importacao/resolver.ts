@@ -32,6 +32,7 @@ export type VendaImportada = {
   toneladas: number | null
   taxa_juros_mensal: number
   aliquota_imposto: number
+  aliquota_imposto_venda: number
   fator_comissao: number
 }
 
@@ -132,6 +133,7 @@ export function resolverLeitura(leitura: LeituraPlanilha, cad: Cadastros, padrao
       toneladas,
       taxa_juros_mensal: leitura.taxa_juros_mensal ?? padrao.taxa_juros_mensal,
       aliquota_imposto: l.aliquota_imposto ?? padrao.aliquota_imposto,
+      aliquota_imposto_venda: padrao.aliquota_imposto_venda,
       fator_comissao: padrao.fator_comissao,
     }
 

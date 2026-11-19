@@ -29,6 +29,7 @@ export type VendaRow = {
   toneladas: number | null
   taxa_juros_mensal: number
   aliquota_imposto: number
+  aliquota_imposto_venda: number
   fator_comissao: number
   cotacao_id: string | null
   importacao_id: string | null
@@ -48,7 +49,7 @@ export function faltandoNaVenda(v: Pick<VendaRow, 'grupo_id' | 'consultor_id' | 
 }
 export const vendaCompleta = (v: VendaRow): v is VendaCompleta => faltandoNaVenda(v).length === 0 && v.unidade_id != null
 
-const NUMERICOS = ['quantidade', 'preco_unitario', 'faturamento', 'custo_unitario', 'frete_unitario', 'desconto_unitario', 'toneladas', 'taxa_juros_mensal', 'aliquota_imposto', 'fator_comissao'] as const
+const NUMERICOS = ['quantidade', 'preco_unitario', 'faturamento', 'custo_unitario', 'frete_unitario', 'desconto_unitario', 'toneladas', 'taxa_juros_mensal', 'aliquota_imposto', 'aliquota_imposto_venda', 'fator_comissao'] as const
 
 export function vendaDoBanco(r: Record<string, unknown>): VendaRow {
   const v = { ...r } as Record<string, unknown>
