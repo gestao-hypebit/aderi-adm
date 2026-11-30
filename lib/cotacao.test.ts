@@ -32,6 +32,17 @@ describe('custo da cotação', () => {
   })
 })
 
+describe('imposto sobre o lucro', () => {
+  // caso real: 32 TON, tabela 2.300, frete 200, preço 2.650 → ICMS 560 + IR 1.440 + 1% venda 848
+  const real = item({ quantidade: 32, preco_tabela: 2300, frete: 200, descarga: 0, preco_cliente: 2650, margem: 0.05 })
+  it('ICMS sobre (venda − tabela), IR sobre o resultado, como na planilha', () => {
+    const c = calcularItem(real, PARAMETROS_PADRAO)
+    expect(c.icmsTotal).toBeCloseTo(560)
+    expect(c.irTotal).toBeCloseTo(1440)
+    expect(c.impostoTotal).toBeCloseTo(2848)
+  })
+})
+
 describe('imposto sobre a venda na cotação', () => {
   const sem = { ...PARAMETROS_PADRAO, aliquota_venda: 0 }
   it('é 1% do total da venda e entra nos impostos', () => {

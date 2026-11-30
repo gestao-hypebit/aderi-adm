@@ -224,6 +224,13 @@ export function menorMargem(itens: ItemCotacao[], p: ParametrosCotacao) {
   return m.length ? Math.min(...m) : null
 }
 
+// Orçamento liberado para o cliente sem passar pela gestão: todos os itens com margem líquida >= mínimo
+// (mesma regra de public.cotacao_coberta no banco, que também aceita a aprovação da gestão)
+export function liberadaPelaMargem(itens: ItemCotacao[], p: ParametrosCotacao, margemMinima: number) {
+  const m = menorMargem(itens, p)
+  return m != null && m >= margemMinima - 0.000001
+}
+
 export const MOTIVOS_PERDA = ['Preço', 'Prazo / condição de pagamento', 'Concorrente', 'Desistiu da compra', 'Produto indisponível', 'Prazo de entrega', 'Outro']
 
 export const PEDIDO_STATUS: Record<string, string> = { aguardando: 'Aguardando faturamento', faturado: 'Faturado', parcial: 'Entrega parcial', entregue: 'Entregue', cancelado: 'Cancelado' }

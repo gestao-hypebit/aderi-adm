@@ -16,7 +16,7 @@ import EnvioPdfModal from '@/app/components/EnvioPdfModal'
 import { ehGestao } from '@/lib/permissoes'
 import {
   ItemCotacao, ParametrosCotacao, PARAMETROS_PADRAO, STATUS_COTACAO, etapaDe, CalculoItem, MOTIVOS_PERDA, PEDIDO_STATUS, PAGAMENTO_STATUS,
-  calcularTotais, itemVazio, itemDoBanco, parametrosDoBanco, brl, num, pct, dataCurta, textoVencimento, VIDE_OBS, precoMinimo, abaixoDoMinimo, menorMargem,
+  calcularTotais, itemVazio, itemDoBanco, parametrosDoBanco, brl, num, pct, dataCurta, textoVencimento, VIDE_OBS, precoMinimo, abaixoDoMinimo, menorMargem, liberadaPelaMargem,
 } from '@/lib/cotacao'
 
 type ClienteOpcao = { id: string; nome: string; nome_fazenda: string | null; cidade: string | null; estado: string | null; cpf_cnpj: string | null; telefone: string | null; inscricao_produtor: string | null }
@@ -276,10 +276,15 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
 
   const tot = useMemo(() => calcularTotais(itens, param), [itens, param])
 
-  // Aprovação da gestão: obrigatória antes do orçamento ir para o cliente (o banco também barra).
-  // Por enquanto a margem não trava: depois de aprovada, baixar o preço não devolve para a gestão.
+  // O consultor envia o orçamento direto se todos os itens têm margem líquida >= mínimo (2%).
+  // Abaixo disso trava e só a aprovação da gestão libera (o banco confere a mesma regra em cotacao_coberta).
   const minMargem = useMemo(() => menorMargem(itens, param), [itens, param])
-  const coberta = cab.aprovacao_status === 'aprovada'
+  const margemOk = useMemo(() => liberadaPelaMargem(itens, param, config.margem_minima), [itens, param, config.margem_minima])
+  const margensTotais = useMemo(() => {
+    const soma = (f: (c: CalculoItem) => number) => tot.calc.reduce((s, c) => s + f(c) * c.total, 0)
+    return tot.venda > 0 ? { bruta: soma(c => c.margemBruta) / tot.venda, liquida: soma(c => c.margemLiquida) / tot.venda } : { bruta: 0, liquida: 0 }
+  }, [tot])
+  const coberta = cab.aprovacao_status === 'aprovada' || margemOk
   const liberada = admin || coberta
   const etapa = etapaDe(cab)
   const linkPublico = typeof window !== 'undefined' && cab.token_publico ? `${window.location.origin}/o/${cab.token_publico}` : ''
@@ -389,7 +394,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
       return null
     }
     if (!admin && (statusDesejado === 'enviada' || statusDesejado === 'efetivada') && !liberada) {
-      setErro('A cotação precisa ser aprovada pela gestão antes de enviar o orçamento ao cliente.')
+      setErro(`Margem líquida abaixo de ${pct(config.margem_minima, 1)}: envie a cotação para a gestão aprovar antes de mandar ao cliente.`)
       return null
     }
     setSalvando(true)
@@ -409,7 +414,10 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
       observacoes: nulo(cab.observacoes), observacoes_cliente: nulo(cab.observacoes_cliente),
       transportador: nulo(cab.transportador), obs_pedido: nulo(cab.obs_pedido),
       validade: nulo(cab.validade), visita_id: nulo(cab.visita_id), ptax_modo: cab.ptax_modo, ptax_data: nulo(cab.ptax_data),
-      motivo_perda: nulo(cab.motivo_perda), aprovacao_status: nulo(cab.aprovacao_status),
+      motivo_perda: nulo(cab.motivo_perda),
+      // aprovacao_status só vai quando o consultor pede aprovação; regravar o valor da tela apagava a aprovação
+      // dada pela gestão enquanto a cotação estava aberta (e o consultor não conseguia mais enviar)
+      ...('aprovacao_status' in extra ? { aprovacao_status: nulo(extra.aprovacao_status ?? '') } : {}),
       pedido_status: nulo(cab.pedido_status), nota_fiscal: nulo(cab.nota_fiscal), faturado_em: nulo(cab.faturado_em),
       entregue_em: nulo(cab.entregue_em), pagamento_status: nulo(cab.pagamento_status), pago_em: nulo(cab.pago_em),
       pedido_obs: nulo(cab.pedido_obs), valor_recebido: cab.valor_recebido || 0,
@@ -457,9 +465,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
         aprovacao_status: atual.aprovacao_status ?? '', aprovacao_margem: atual.aprovacao_margem != null ? Number(atual.aprovacao_margem) : null,
       }))
     }
-    setOk((atual?.status === 'rascunho' && atual.aprovacao_status !== 'pendente'
-      ? (admin ? 'Rascunho salvo. Quando estiver pronta, clique em "Aprovar cotação".' : 'Rascunho salvo. Para a gestão ver em Aprovações, clique em "Enviar para aprovação".')
-      : 'Cotação salva.'))
+    setOk(atual?.status === 'rascunho' && atual.aprovacao_status !== 'pendente' ? 'Rascunho salvo.' : 'Cotação salva.')
     return id ?? null
   }
 
@@ -518,7 +524,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
   async function solicitarAprovacao() {
     const extra: Partial<Cabecalho> = { aprovacao_status: 'pendente', status: 'rascunho' }
     const id = await salvar('rascunho', extra)
-    if (id) { setCab(c => ({ ...c, ...extra })); setOk('Cotação enviada para a gestão aprovar. Quando aprovarem, o orçamento fica liberado para o cliente.') }
+    if (id) { setCab(c => ({ ...c, ...extra })); setOk('Cotação enviada para a gestão aprovar. Quando aprovarem, o envio ao cliente fica liberado.') }
   }
 
   async function aprovarGestao() {
@@ -584,14 +590,14 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
   async function imprimir(doc: string) {
     setMaisAberto(false)
     if (doc === 'resultado' && !admin) return
-    if (doc !== 'resultado' && !liberada) { setErro('O orçamento só pode ser gerado depois que a gestão aprovar a cotação.'); return }
+    if (doc !== 'resultado' && !liberada) { setErro(`Margem líquida abaixo de ${pct(config.margem_minima, 1)}: o orçamento só sai depois que a gestão aprovar.`); return }
     const id = alterado || !cotacaoId ? await salvar() : cotacaoId
     if (id) window.open(`/imprimir/cotacao/${id}?doc=${doc}`, '_blank')
   }
 
   // Envio ao cliente: marca como enviada (se ainda não estava) e abre WhatsApp/e-mail com o link do orçamento
   async function enviarCliente(canal: 'whatsapp' | 'email' | 'link') {
-    if (!liberada) { setErro('A cotação precisa ser aprovada pela gestão antes de enviar o orçamento.'); return }
+    if (!liberada) { setErro(`Margem líquida abaixo de ${pct(config.margem_minima, 1)}: envie para a gestão aprovar antes de mandar ao cliente.`); return }
     const janela = canal === 'whatsapp' ? window.open('', '_blank') : null
     const precisaEnviar = cab.status === 'rascunho' || cab.status === 'aprovada'
     const id = alterado || !cotacaoId || precisaEnviar ? await salvar(precisaEnviar ? 'enviada' : undefined) : cotacaoId
@@ -606,7 +612,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
 
   // Envio do PDF em duas etapas: gera o arquivo e depois compartilha (o navegador exige um clique novo para compartilhar)
   async function gerarPdf() {
-    if (!liberada) { setErro('A cotação precisa ser aprovada pela gestão antes de enviar o orçamento.'); return }
+    if (!liberada) { setErro(`Margem líquida abaixo de ${pct(config.margem_minima, 1)}: envie para a gestão aprovar antes de mandar ao cliente.`); return }
     const precisaEnviar = cab.status === 'rascunho' || cab.status === 'aprovada'
     const id = alterado || !cotacaoId || precisaEnviar ? await salvar(precisaEnviar ? 'enviada' : undefined) : cotacaoId
     if (!id) return
@@ -745,17 +751,22 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
         <div className="ce-passo-linha">
         <div className="ce-passo-txt">
           {etapa === 'elaboracao' && <>
-            <b>{cab.aprovacao_status === 'reprovada' ? 'A gestão reprovou esta cotação' : '1. Monte a cotação'}</b>
+            <b>{cab.aprovacao_status === 'reprovada' ? 'A gestão reprovou esta cotação'
+              : minMargem == null ? '1. Monte a cotação'
+              : margemOk ? '1. Margem dentro do mínimo: envie o orçamento ao cliente'
+              : 'Margem líquida abaixo do mínimo'}</b>
             <span>{cab.aprovacao_status === 'reprovada'
-              ? `${cab.aprovacao_obs ? `Orientação: ${cab.aprovacao_obs}. ` : ''}Ajuste e envie de novo para aprovação.`
-              : admin ? 'Como gestão, você pode aprovar direto. Depois disso o orçamento fica liberado para o cliente.'
-              : 'Escolha o cliente e os produtos. Quando estiver pronta, envie para a gestão aprovar. Só depois o orçamento pode ir para o cliente.'}</span>
+              ? `${cab.aprovacao_obs ? `Orientação: ${cab.aprovacao_obs}. ` : ''}Ajuste o preço ou envie de novo para aprovação.`
+              : minMargem == null ? `Escolha o cliente e os produtos. Com margem líquida a partir de ${pct(config.margem_minima, 1)} em todos os itens, o orçamento vai direto ao cliente.`
+              : margemOk ? `Menor margem líquida ${pct(minMargem, 1)} (mínimo ${pct(config.margem_minima, 1)}). Ao enviar, a etapa muda para "Orçamento enviado". Se o cliente já fechou, gere o pedido direto.`
+              : `Menor margem líquida ${pct(minMargem, 1)} (mínimo ${pct(config.margem_minima, 1)}). ${admin ? 'Como gestão, você pode enviar mesmo assim.' : 'Ajuste o preço ou envie para a gestão aprovar.'}`}</span>
           </>}
           {etapa === 'aguardando' && <>
             <b>2. Aguardando aprovação da gestão</b>
             <span>{admin
-              ? `Confira preços e condições.${minMargem != null ? ` Menor margem líquida: ${pct(minMargem, 1)} (mínimo configurado ${pct(config.margem_minima, 1)}).` : ''}`
-              : 'A gestão vai conferir os preços. Quando aprovar, o envio do orçamento ao cliente é liberado aqui.'}</span>
+              ? `Confira preços e condições.${minMargem != null ? ` Menor margem líquida: ${pct(minMargem, 1)} (mínimo ${pct(config.margem_minima, 1)}).` : ''}`
+              : margemOk ? `A margem já está dentro do mínimo (${pct(minMargem ?? 0, 1)}): você pode enviar o orçamento sem esperar a gestão.`
+              : 'A margem está abaixo do mínimo. Quando a gestão aprovar, o envio ao cliente é liberado aqui.'}</span>
           </>}
           {etapa === 'aprovada' && <>
             <b>3. Aprovada pela gestão: envie o orçamento ao cliente</b>
@@ -775,14 +786,13 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
           </>}
         </div>
         <div className="ce-passo-acoes">
-          {etapa === 'elaboracao' && (admin
-            ? <button className="ui-btn ui-btn-primary" onClick={aprovarGestao} disabled={salvando}><Ic d={D.check} /> Aprovar cotação</button>
-            : <button className="ui-btn ui-btn-primary" onClick={solicitarAprovacao} disabled={salvando}><Ic d={D.seta} /> Enviar para aprovação da gestão</button>)}
+          {etapa === 'elaboracao' && !liberada && (
+            <button className="ui-btn ui-btn-primary" onClick={solicitarAprovacao} disabled={salvando}><Ic d={D.seta} /> Enviar para aprovação da gestão</button>)}
           {etapa === 'aguardando' && admin && <>
             <button className="ui-btn ui-btn-ghost" onClick={() => { setObsAprovacao(''); setReprovarAberto(true) }}>Reprovar</button>
             <button className="ui-btn ui-btn-success" onClick={aprovarGestao} disabled={salvando}><Ic d={D.check} /> Aprovar cotação</button>
           </>}
-          {etapa === 'aprovada' && <>
+          {(etapa === 'aprovada' || ((etapa === 'elaboracao' || (etapa === 'aguardando' && !admin)) && liberada && minMargem != null)) && <>
             <button className="ui-btn ui-btn-success" onClick={gerarPdf} disabled={!liberada || salvando || !!pdf}><Ic d={D.pdf} /> {pdf?.etapa === 'gerando' ? 'Gerando PDF...' : 'Enviar orçamento em PDF'}</button>
             <button className="ui-btn ui-btn-secondary" onClick={() => enviarCliente('whatsapp')} disabled={!liberada || salvando}><Ic d={D.zap} /> Enviar link</button>
             <button className="ui-btn ui-btn-secondary" onClick={() => setConfirmarPedido(true)} disabled={!liberada || salvando}><Ic d={D.check} /> Gerar pedido sem enviar</button>
@@ -1023,6 +1033,11 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
 
             <div className="ce-linhas">
               <div><span>Financiamento</span><b>{brl(tot.financiamento)}</b></div>
+              {tot.venda > 0 && <>
+                <div><span>Margem bruta</span><b>{pct(margensTotais.bruta, 2)}</b></div>
+                <div><span>Margem líquida</span><b style={{ color: margensTotais.liquida < 0 ? '#c0392b' : undefined }}>{pct(margensTotais.liquida, 2)}</b></div>
+                {minMargem != null && <div><span>Menor margem líquida</span><b style={{ color: margemOk ? '#1e8a4c' : '#c0392b' }}>{pct(minMargem, 2)}</b></div>}
+              </>}
               {admin && <>
                 <div><span>Custo total</span><b>{brl(tot.custo)}</b></div>
                 <div><span>Impostos</span><b>{brl(tot.imposto)}</b></div>
@@ -1038,13 +1053,13 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
               </div>
             )}
 
-            {/* em elaboração, o passo principal é mandar para a gestão (ou aprovar, se for a gestão); salvar só guarda o rascunho */}
+            {/* em elaboração: com margem >= mínimo o orçamento vai direto ao cliente; abaixo, o consultor manda para a gestão */}
             {etapa === 'elaboracao' ? <>
-              {admin
-                ? <button className="ui-btn ui-btn-primary ce-salvar" onClick={aprovarGestao} disabled={salvando}><Ic d={D.check} /> Aprovar cotação</button>
-                : <button className="ui-btn ui-btn-primary ce-salvar" onClick={solicitarAprovacao} disabled={salvando}><Ic d={D.seta} /> Enviar para aprovação</button>}
+              {liberada && minMargem != null
+                ? <button className="ui-btn ui-btn-primary ce-salvar" onClick={gerarPdf} disabled={salvando || !!pdf}><Ic d={D.pdf} /> Enviar orçamento ao cliente</button>
+                : !liberada && <button className="ui-btn ui-btn-primary ce-salvar" onClick={solicitarAprovacao} disabled={salvando}><Ic d={D.seta} /> Enviar para aprovação</button>}
               <button className="ui-btn ui-btn-secondary ce-salvar" onClick={() => salvar()} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar rascunho'} <kbd>{CTRL} S</kbd></button>
-              <div className="ce-cond-dica">{admin ? 'Como gestão, você aprova direto e a cotação vai para Orçamentos.' : 'Salvar só guarda o rascunho. A gestão só vê a cotação em Aprovações depois de "Enviar para aprovação".'}</div>
+              <div className="ce-cond-dica">{`Margem líquida a partir de ${pct(config.margem_minima, 1)} em todos os itens: o orçamento vai direto ao cliente. Abaixo disso, só com aprovação da gestão.`}</div>
             </> : (
               <button className="ui-btn ui-btn-primary ce-salvar" onClick={() => salvar()} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar alterações'} <kbd>{CTRL} S</kbd></button>
             )}
@@ -1327,13 +1342,14 @@ function ItemCard({ it, idx, c, admin, produtos, aberto, minimo, abaixo, histori
             </div>
           )}
 
-          {(admin || abaixoSugerido) && !semPreco && (
+          {!semPreco && (
             <div className="ce-indic">
               {abaixoSugerido && <span className="ce-tag alerta">{brl(Math.abs(c.diferenca))} abaixo do sugerido</span>}
               {!abaixoSugerido && c.diferenca > 0.005 && <span className="ce-tag ok">{brl(c.diferenca)} acima do sugerido</span>}
+              {/* margens: toda a equipe vê; impostos e resultado em R$ continuam só para a gestão */}
+              <span className="ce-tag">Margem bruta <b>{pct(c.margemBruta, 2)}</b></span>
+              <span className={`ce-tag ${c.margemLiquida < 0 || abaixo ? 'alerta' : 'ok'}`}>Margem líquida <b>{pct(c.margemLiquida, 2)}</b></span>
               {admin && <>
-                <span className="ce-tag">Margem bruta <b>{pct(c.margemBruta, 2)}</b></span>
-                <span className={`ce-tag ${c.margemLiquida < 0 ? 'alerta' : 'ok'}`}>Margem líquida <b>{pct(c.margemLiquida, 2)}</b></span>
                 <span className="ce-tag">Impostos <b>{brl(c.impostoTotal)}</b></span>
                 <span className={`ce-tag ${c.resultadoLiquido < 0 ? 'alerta' : 'ok'}`}>Resultado <b>{brl(c.resultadoLiquido)}</b></span>
               </>}

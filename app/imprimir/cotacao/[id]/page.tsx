@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { ItemCotacao, ParametrosCotacao, itemDoBanco, parametrosDoBanco } from '@/lib/cotacao'
+import { ItemCotacao, ParametrosCotacao, itemDoBanco, parametrosDoBanco, liberadaPelaMargem } from '@/lib/cotacao'
 import DocumentoCotacao, { DOC_CSS, TITULO_DOC, type DadosDocumento, type TipoDocumento } from '@/app/components/cotacoes/Documento'
 import { ehGestao } from '@/lib/permissoes'
 
@@ -20,17 +20,18 @@ function Conteudo() {
     const supabase = createClient()
     async function carregar() {
       const { data: { user } } = await supabase.auth.getUser()
-      const [{ data: perfil }, { data: cot }, { data: its }] = await Promise.all([
+      const [{ data: perfil }, { data: cot }, { data: its }, { data: cfg }] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', user?.id ?? '').single(),
         supabase.from('cotacoes').select('*, autor:profiles!cotacoes_criado_por_fkey(nome_completo, telefone)').eq('id', id).single(),
         supabase.from('cotacao_itens').select('*').eq('cotacao_id', id).order('ordem'),
+        supabase.from('configuracoes').select('margem_minima').eq('id', 1).maybeSingle(),
       ])
       if (!cot) { setErro('Cotação não encontrada.'); return }
       const ehAdmin = ehGestao(perfil)
       const itens = (its ?? []).map(itemDoBanco)
       const param = parametrosDoBanco(cot)
-      // mesma regra do editor: consultor só gera o orçamento depois da aprovação da gestão (a margem não trava por enquanto)
-      const coberta = cot.aprovacao_status === 'aprovada'
+      // mesma regra do editor: margem líquida >= mínimo em todos os itens, ou aprovação da gestão
+      const coberta = cot.aprovacao_status === 'aprovada' || liberadaPelaMargem(itens, param, Number(cfg?.margem_minima ?? 0))
       const autor = Array.isArray(cot.autor) ? cot.autor[0] : cot.autor
       setAdmin(ehAdmin)
       setC({
@@ -51,7 +52,7 @@ function Conteudo() {
   if (erro) return <div className="pr-msg">{erro}</div>
   if (!c) return <div className="pr-msg">Carregando...</div>
   if (tipo === 'resultado' && !admin) return <div className="pr-msg">Documento disponível só para administradores.</div>
-  if (tipo !== 'resultado' && c.bloqueado) return <div className="pr-msg">O orçamento só pode ser gerado depois que a gestão aprovar a cotação.</div>
+  if (tipo !== 'resultado' && c.bloqueado) return <div className="pr-msg">Margem líquida abaixo do mínimo: o orçamento só pode ser gerado depois que a gestão aprovar a cotação.</div>
 
   return (
     <>

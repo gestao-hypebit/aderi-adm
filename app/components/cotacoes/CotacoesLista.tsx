@@ -89,7 +89,7 @@ const FASES: Record<Fase, ConfigFase> = {
   cotacoes: {
     titulo: 'Cotações', sub: 'Toda negociação começa aqui. Quando a gestão aprova, ela segue para Orçamentos e continua no histórico.',
     filas: ['x-aprovacao', 'x-reprovada'], rotuloHistorico: 'viraram orçamento, pedido ou foram perdidas',
-    vazio: 'Nenhuma cotação em andamento. Crie uma nova: depois da aprovação da gestão ela vira orçamento.',
+    vazio: 'Nenhuma cotação em andamento. Crie uma nova: com a margem dentro do mínimo, ela já pode ir ao cliente como orçamento.',
     ativa: l => ['elaboracao', 'aguardando'].includes(etapaDe(l)),
     passou: () => true,
   },
@@ -304,7 +304,7 @@ export default function CotacoesLista({ base, fase = 'cotacoes' }: { base: strin
             <div className="ui-field">
               <label className="ui-label">Margem líquida mínima (%)</label>
               <NumInput pct valor={configForm.margem_minima} onChange={v => setConfigForm(f => ({ ...f, margem_minima: v }))} />
-              <div className="ui-hint">Abaixo disso o consultor precisa da sua aprovação para enviar o orçamento. Ele vê o preço mínimo, mas não a margem.</div>
+              <div className="ui-hint">A partir dessa margem em todos os itens o consultor envia o orçamento direto; abaixo, só com a sua aprovação.</div>
             </div>
             <div className="ui-grid-2">
               <div className="ui-field"><label className="ui-label">Validade padrão (dias)</label><input className="ui-input" type="number" min={1} value={configForm.validade_cotacao_dias} onChange={e => setConfigForm(f => ({ ...f, validade_cotacao_dias: Math.max(1, Number(e.target.value) || 1) }))} /></div>

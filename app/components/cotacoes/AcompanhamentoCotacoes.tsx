@@ -228,7 +228,7 @@ export default function AcompanhamentoCotacoes({ base, voltar }: Props) {
       <div className="ui-page-header">
         <div>
           <div className="ui-title">Acompanhamento de cotações</div>
-          <div className="ui-sub">{admin ? 'Toda a equipe' : 'Suas cotações'}, etapa por etapa: cotação → aprovação da gestão → orçamento ao cliente → resposta → pedido.</div>
+          <div className="ui-sub">{admin ? 'Toda a equipe' : 'Suas cotações'}, etapa por etapa: cotação → (aprovação da gestão, se a margem ficar abaixo do mínimo) → orçamento ao cliente → resposta → pedido.</div>
         </div>
         <div className="ui-header-actions">
           <span className="ac-atual"><i />{atualizado ? `Atualizado às ${atualizado.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'Carregando...'}</span>
