@@ -185,7 +185,9 @@ export function problemasPlanilha(leitura: LeituraPlanilha, res: Resolucao): Pro
     p.push(...(erros.get(l.linha) ?? []))
     // Verde Agro sempre tem custo de compra; venda direta (comissão da fábrica) não tem
     const verde = resolverNome('modalidade', l.modalidade, MODALIDADES, []) === 'VERDE_AGRO'
-    if (verde && (l.quantidade ?? 0) > 0 && custoPendente(l.custo_unitario)) p.push('Sem custo unitário na coluna M (a planilha conta como custo zero)')
+    const temValor = (l.faturamento ?? 0) > 0 || (l.quantidade ?? 0) > 0
+    if (verde && temValor && custoPendente(l.custo_unitario)) p.push('Sem custo unitário na coluna M (a planilha conta como custo zero)')
+    if (verde && (l.faturamento ?? 0) > 0 && !((l.quantidade ?? 0) > 0)) p.push('Sem quantidade na coluna E (sem ela não dá para calcular o custo)')
     if (p.length) out.push({ linha: l.linha, dav: l.dav, cliente: l.cliente, produto: l.produto, faturamento: l.faturamento, problemas: p })
   }
   return out
