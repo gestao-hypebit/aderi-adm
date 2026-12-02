@@ -7,7 +7,7 @@ import ConfirmDialog from '@/app/admin/_ui/ConfirmDialog'
 import NumInput from '@/app/components/cotacoes/NumInput'
 import { brl } from '@/lib/cotacao'
 import { calcularVenda } from '@/lib/metas/calculo'
-import type { DadosCadastro } from '@/lib/metas/cadastros'
+import { aliquotaVendaEm, type DadosCadastro } from '@/lib/metas/cadastros'
 import { dataBR } from '@/lib/csv'
 import { baixarXlsx, type ColunaExcel } from '@/lib/metas/excel'
 import { casaNumero, casaTexto, completarEdicao, dataPadrao, resumirMes, type CamposEditaveis } from '@/lib/metas/lancamento'
@@ -429,7 +429,7 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
         }
       : {
           data: dataPadrao(mes, hojeSP()), competencia: `${mes}-01`, cliente: '', produto: '', quantidade: 0, preco_unitario: 0, faturamento: 0,
-          modalidade: 'VERDE_AGRO', taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, aliquota_imposto_venda: dados.config.aliquota_imposto_venda, fator_comissao: dados.config.fator_comissao,
+          modalidade: 'VERDE_AGRO', taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, aliquota_imposto_venda: aliquotaVendaEm(dados.config, `${mes}-01`), fator_comissao: dados.config.fator_comissao,
         }
     const { data, error } = await supabase.from('vendas').insert(linha).select('*').single()
     if (error || !data) { setErro(`Não foi possível criar a linha. (${error?.message ?? ''})`); return }

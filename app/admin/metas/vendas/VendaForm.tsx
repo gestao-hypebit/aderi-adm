@@ -7,7 +7,7 @@ import NumInput from '@/app/components/cotacoes/NumInput'
 import { brl } from '@/lib/cotacao'
 import { ajustarResultado, AJUSTA, type Ajuste, type CampoAjustavel } from '@/lib/metas/ajusteReverso'
 import { calcularVenda, type ParametrosVenda, type VendaCalculavel } from '@/lib/metas/calculo'
-import type { DadosCadastro } from '@/lib/metas/cadastros'
+import { aliquotaVendaEm, type DadosCadastro } from '@/lib/metas/cadastros'
 import { chaveDuplicidade } from '@/lib/metas/importacao/resolver'
 import { inferirToneladas } from '@/lib/metas/importacao/toneladas'
 import { MODALIDADES, TIPOS, normalizar } from '@/lib/metas/nomes'
@@ -129,7 +129,12 @@ export default function VendaForm({ dados, venda, voltar = '/admin/metas/vendas'
   // Parâmetros: os da configuração no lançamento; os gravados na venda na edição. Editáveis nos dois casos.
   const [params, setParams] = useState<ParametrosVenda>(() => venda
     ? { taxa_juros_mensal: venda.taxa_juros_mensal, aliquota_imposto: venda.aliquota_imposto, aliquota_imposto_venda: venda.aliquota_imposto_venda, fator_comissao: venda.fator_comissao }
-    : { taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, aliquota_imposto_venda: dados.config.aliquota_imposto_venda, fator_comissao: dados.config.fator_comissao })
+    : { taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, aliquota_imposto_venda: aliquotaVendaEm(dados.config, competencia + '-01'), fator_comissao: dados.config.fator_comissao })
+  // Venda nova: a alíquota sobre a venda segue o mês de referência (0% antes do início do imposto)
+  const mudarCompetencia = (m: string) => {
+    setCompetencia(m)
+    if (!venda) setParams(p => ({ ...p, aliquota_imposto_venda: aliquotaVendaEm(dados.config, m + '-01') }))
+  }
   const [itens, setItens] = useState<Item[]>(() => venda ? [{
     chave: ++seq, produto: venda.produto, produto_id: venda.produto_id, grupo_id: venda.grupo_id == null ? '' : String(venda.grupo_id), tipo: venda.tipo ?? '',
     quantidade: venda.quantidade, preco_unitario: venda.preco_unitario,
@@ -201,7 +206,7 @@ export default function VendaForm({ dados, venda, voltar = '/admin/metas/vendas'
 
   function mudarData(d: string) {
     setData(d)
-    if (!competenciaManual && d) setCompetencia(d.slice(0, 7))
+    if (!competenciaManual && d) mudarCompetencia(d.slice(0, 7))
   }
 
   function validar() {
@@ -312,7 +317,7 @@ export default function VendaForm({ dados, venda, voltar = '/admin/metas/vendas'
           </div>
           <div className="ui-field">
             <label className="ui-label">Mês de referência</label>
-            <input type="month" className="ui-input" value={competencia} onChange={e => { setCompetencia(e.target.value); setCompetenciaManual(true) }} />
+            <input type="month" className="ui-input" value={competencia} onChange={e => { mudarCompetencia(e.target.value); setCompetenciaManual(true) }} />
           </div>
           <div className="ui-field">
             <label className="ui-label">DAV</label>

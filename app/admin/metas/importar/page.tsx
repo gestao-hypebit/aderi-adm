@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import Tabela from '@/app/components/Tabela'
 import { brl } from '@/lib/cotacao'
 import { dataBR } from '@/lib/csv'
-import { carregarCadastros, cadastrosImportacao, type DadosCadastro } from '@/lib/metas/cadastros'
+import { aliquotaVendaEm, carregarCadastros, cadastrosImportacao, type DadosCadastro } from '@/lib/metas/cadastros'
 import { MODALIDADES, TIPOS, type TipoMapeamento } from '@/lib/metas/nomes'
 import { LAYOUTS, lerWorkbook } from '@/lib/metas/importacao/planilhaAd'
 import { buscarTodas, competenciaBR } from '@/lib/metas/vendas'
@@ -77,7 +77,8 @@ export default function ImportarVendasPage() {
 
   const res = useMemo(() => {
     if (!leitura || !dados) return null
-    return resolverLeitura(leitura, cadastrosImportacao(dados), dados.config, competencia ? competencia + '-01' : null)
+    const comp = competencia ? competencia + '-01' : leitura.competencia
+    return resolverLeitura(leitura, cadastrosImportacao(dados), { ...dados.config, aliquota_imposto_venda: aliquotaVendaEm(dados.config, comp) }, comp)
   }, [leitura, dados, competencia])
   const conc = useMemo(() => (leitura && res ? conciliar(leitura, res) : null), [leitura, res])
   // Qualquer problema bloqueia a importação inteira: corrige na planilha e importa de novo
@@ -264,7 +265,8 @@ export default function ImportarVendasPage() {
               <div className="ui-field">
                 <label className="ui-label">Mês de referência</label>
                 <input type="month" className="ui-input" value={competencia} onChange={e => setCompetencia(e.target.value)} />
-                <div className="ui-hint">É nele que as vendas somam no painel, mesmo com data de outro mês (como na planilha). Lido de &quot;REF. MÊS&quot;.</div>
+                <div className="ui-hint">É nele que as vendas somam no painel, mesmo com data de outro mês (como na planilha). Lido de &quot;REF. MÊS&quot;.
+                  {' '}Imposto sobre a venda neste mês: <strong>{((res.validas[0]?.venda.aliquota_imposto_venda ?? aliquotaVendaEm(dados!.config, competencia + '-01')) * 100).toLocaleString('pt-BR')}%</strong>.</div>
               </div>
               <div className="ui-field">
                 <label className="ui-label">Arquivo</label>

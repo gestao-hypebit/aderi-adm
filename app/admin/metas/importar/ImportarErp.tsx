@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import Tabela from '@/app/components/Tabela'
 import { brl } from '@/lib/cotacao'
 import { dataBR } from '@/lib/csv'
-import type { DadosCadastro } from '@/lib/metas/cadastros'
+import { aliquotaVendaEm, type DadosCadastro } from '@/lib/metas/cadastros'
 import { OPERACAO_SEM_VENDA } from '@/lib/metas/importacao/erpVendasXlsx'
 import { CFOP_SEM_VENDA, faturamentoItem, normalizarDav, type ItemErp, type LeituraErp, type PedidoErp } from '@/lib/metas/importacao/erpEdpe'
 import { montarSugestor, type OrigemSugestao, type SugestaoProduto, type VendaHistorico } from '@/lib/metas/importacao/sugestoes'
@@ -154,7 +154,7 @@ export default function ImportarErp({ leitura, dados, onCancelar, onRecarregarCa
         modalidade: 'VERDE_AGRO', vendedor_codigo: p.vendedor || null, custo_unitario: item.custo_unitario ?? null,
         toneladas: sugestao.grupo_id != null && sugestao.grupo_id === fertilizantesId ? inferirToneladas(produto, item.quantidade, item.preco_unitario).toneladas : null,
         observacao: item.observacao || null, linha_origem: item.linha, importacao_id: imp.id,
-        taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, aliquota_imposto_venda: dados.config.aliquota_imposto_venda, fator_comissao: dados.config.fator_comissao,
+        taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, aliquota_imposto_venda: aliquotaVendaEm(dados.config, competencia + '-01'), fator_comissao: dados.config.fator_comissao,
       }
     })
     for (const parte of lote(vendas, 500)) {
