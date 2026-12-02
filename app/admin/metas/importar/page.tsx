@@ -28,6 +28,11 @@ function IconUpload() {
   return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
 }
 
+// Valor da opção "criar grupo" no quadro de nomes não reconhecidos
+const NOVO_GRUPO = '__novo__'
+// "ANALISE FOLHA" → "Analise Folha" (o operador corrige acento antes de criar)
+const sugerirNome = (t: string) => t.toLowerCase().replace(/(^|\s)\S/g, s => s.toUpperCase())
+
 const lote = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n))
 
 export default function ImportarVendasPage() {
@@ -41,6 +46,7 @@ export default function ImportarVendasPage() {
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
   const [mapear, setMapear] = useState<Record<string, string>>({})
+  const [nomesNovos, setNomesNovos] = useState<Record<string, string>>({}) // nome do grupo a criar, por nome não reconhecido
   const [duplicadasBanco, setDuplicadasBanco] = useState<Set<string>>(new Set())
   const [pularDuplicadas, setPularDuplicadas] = useState(true)
   const [gravando, setGravando] = useState(false)
@@ -131,14 +137,31 @@ export default function ImportarVendasPage() {
   }
 
   async function salvarMapeamentos() {
+    setErro('')
+    // Grupos novos primeiro: o mapeamento aponta para o id criado
+    const ids: Record<string, string> = {}
+    let ordem = Math.max(0, ...(dados?.grupos ?? []).map(g => g.ordem))
+    for (const [k, v] of Object.entries(mapear)) {
+      if (v !== NOVO_GRUPO) continue
+      const nome = (nomesNovos[k] ?? sugerirNome(k.split('|')[1])).trim()
+      if (!nome) { setErro('Informe o nome do grupo novo.'); return }
+      const { data, error } = await supabase.from('grupos_produto').insert({ nome, ordem: ++ordem }).select('id').single()
+      if (error || !data) {
+        setErro(error?.code === '23505' ? `Já existe um grupo chamado "${nome}". Escolha ele na lista.` : `Não foi possível criar o grupo "${nome}". (${error?.message ?? ''})`)
+        if (Object.keys(ids).length) setDados(await carregarCadastros(supabase))
+        return
+      }
+      ids[k] = String(data.id)
+    }
     const linhas = Object.entries(mapear).filter(([, v]) => v).map(([k, valor]) => {
       const [tipo, texto_original] = k.split('|')
-      return { tipo, texto_original, valor }
+      return { tipo, texto_original, valor: ids[k] ?? valor }
     })
     if (!linhas.length) return
     const { error } = await supabase.from('mapeamento_nomes').upsert(linhas, { onConflict: 'tipo,texto_original' })
-    if (error) { setErro('Não foi possível salvar os mapeamentos.'); return }
+    if (error) { setErro('Não foi possível salvar os mapeamentos.'); if (Object.keys(ids).length) setDados(await carregarCadastros(supabase)); return }
     setMapear({})
+    setNomesNovos({})
     setDados(await carregarCadastros(supabase))
   }
 
@@ -265,7 +288,7 @@ export default function ImportarVendasPage() {
           {res.nao_reconhecidos.length > 0 && (
             <div className="ui-card ui-card-pad" style={{ marginBottom: '1.25rem' }}>
               <div className="ui-card-title" style={{ marginBottom: '.75rem' }}>Nomes não reconhecidos</div>
-              <div className="ui-hint" style={{ marginBottom: '.75rem' }}>Escolha a que cada nome corresponde. O mapeamento fica salvo para as próximas importações.</div>
+              <div className="ui-hint" style={{ marginBottom: '.75rem' }}>Escolha a que cada nome corresponde. O mapeamento fica salvo para as próximas importações. Linhas com nome não mapeado não são importadas. Grupo novo entra sem meta: cadastre a meta dele em Cadastrar metas.</div>
               {res.nao_reconhecidos.map(n => {
                 const k = `${n.tipo}|${n.texto}`
                 return (
@@ -276,7 +299,12 @@ export default function ImportarVendasPage() {
                     <select className="ui-select ui-select-sm" style={{ maxWidth: 240 }} value={mapear[k] ?? ''} onChange={e => setMapear(m => ({ ...m, [k]: e.target.value }))}>
                       <option value="">Não mapear</option>
                       {opcoesMapeamento(n.tipo).map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                      {n.tipo === 'grupo' && <option value={NOVO_GRUPO}>+ Criar grupo novo...</option>}
                     </select>
+                    {mapear[k] === NOVO_GRUPO && (
+                      <input className="ui-input ui-input-sm" style={{ maxWidth: 220 }} aria-label="Nome do grupo novo" placeholder="Nome do grupo"
+                        value={nomesNovos[k] ?? sugerirNome(n.texto)} onChange={e => setNomesNovos(m => ({ ...m, [k]: e.target.value }))} />
+                    )}
                   </div>
                 )
               })}
