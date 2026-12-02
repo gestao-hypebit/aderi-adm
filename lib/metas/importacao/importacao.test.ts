@@ -6,7 +6,7 @@ import { PARAMETROS_VENDA_PADRAO } from '../calculo'
 import { normalizar, resolverNome, TIPOS, MODALIDADES } from '../nomes'
 import { competenciaDe, planilhaAd } from './planilhaAd'
 import { lerPlanilhaConsultor } from './planilhaConsultor'
-import { chaveDuplicidade, conciliar, resolverLeitura, type Cadastros } from './resolver'
+import { chaveDuplicidade, conciliar, problemasPlanilha, resolverLeitura, type Cadastros } from './resolver'
 import { inferirToneladas } from './toneladas'
 import { dataISO, numero } from './celulas'
 
@@ -133,6 +133,13 @@ describe('planilha AD (sintética)', () => {
     expect(c.fora_com_valor.map(f => f.valor)).toEqual([44660, 720])
     expect(c.nao_explicado).toBeCloseTo(133000 - 87545 - 44660 - 720, 6)
   })
+  it('bloqueia: sem data, nome não reconhecido e Verde Agro sem custo (venda direta e cancelada passam)', () => {
+    const ps = problemasPlanilha(leitura, res)
+    expect(ps.map(p => p.linha)).toEqual([27, 28, 30])
+    expect(ps[0].problemas).toEqual(['Sem data na coluna A', 'Sem custo unitário na coluna M (a planilha conta como custo zero)'])
+    expect(ps[1].problemas[0]).toBe('Grupo não reconhecido: "ANALISE FOLHA"')
+    expect(ps[2].problemas).toEqual(['Sem custo unitário na coluna M (a planilha conta como custo zero)'])
+  })
 })
 
 // ── Critérios de aceite com as planilhas reais (docs/planilhas fica fora do git) ──
@@ -166,6 +173,8 @@ describe.skipIf(!temPlanilhas)('planilhas reais', () => {
     expect(r2(jul.importado)).toBe(1_040_979.7)
     expect(r2(jul.total_planilha!)).toBe(1_085_639.7)
     expect(r2(jul.nao_explicado!)).toBe(0)
+    const lJul = planilhaAd.ler(await abrir('007 -JULHO - 26 - AD.xlsx'), 'jul')
+    expect(problemasPlanilha(lJul, resolverLeitura(lJul, CAD_REAL, PARAMETROS_VENDA_PADRAO)).map(p => p.linha)).toEqual([66])
     const set = await mes('009 - SETEMBRO - 26 AD.xlsx')
     expect(r2(set.importado)).toBe(7_567_197.53)
     expect(r2(set.total_planilha!)).toBe(7_583_997.53)

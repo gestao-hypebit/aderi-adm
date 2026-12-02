@@ -10,7 +10,7 @@ import { carregarCadastros, cadastrosImportacao, type DadosCadastro } from '@/li
 import { MODALIDADES, TIPOS, type TipoMapeamento } from '@/lib/metas/nomes'
 import { LAYOUTS, lerWorkbook } from '@/lib/metas/importacao/planilhaAd'
 import { buscarTodas, competenciaBR } from '@/lib/metas/vendas'
-import { chaveDuplicidade, conciliar, resolverLeitura, type LinhaValida } from '@/lib/metas/importacao/resolver'
+import { chaveDuplicidade, conciliar, problemasPlanilha, resolverLeitura, type LinhaValida } from '@/lib/metas/importacao/resolver'
 import { decodificarCsv, lerEdpe, type LeituraErp } from '@/lib/metas/importacao/erpEdpe'
 import { lerVendasErpXlsx } from '@/lib/metas/importacao/erpVendasXlsx'
 import { Kpi } from '../Comum'
@@ -80,6 +80,8 @@ export default function ImportarVendasPage() {
     return resolverLeitura(leitura, cadastrosImportacao(dados), dados.config, competencia ? competencia + '-01' : null)
   }, [leitura, dados, competencia])
   const conc = useMemo(() => (leitura && res ? conciliar(leitura, res) : null), [leitura, res])
+  // Qualquer problema bloqueia a importação inteira: corrige na planilha e importa de novo
+  const problemas = useMemo(() => (leitura && res ? problemasPlanilha(leitura, res) : []), [leitura, res])
 
   // Duplicidade com o que já está gravado (DAV + produto + quantidade + valor)
   useEffect(() => {
@@ -166,7 +168,7 @@ export default function ImportarVendasPage() {
   }
 
   async function gravar() {
-    if (!leitura || !res || !conc || !aGravar.length) return
+    if (!leitura || !res || !conc || !aGravar.length || problemas.length) return
     setGravando(true); setErro(''); setOk('')
     const relatorio = {
       conciliacao: conc,
@@ -279,6 +281,22 @@ export default function ImportarVendasPage() {
             <Kpi rotulo="Já existem" valor={String(res.validas.filter(ehDuplicada).length)} sub="DAV + produto + qtd + valor" />
           </div>
 
+          {problemas.length > 0 && (
+            <div className="ui-alert ui-alert-erro" role="alert">
+              <strong>Nada será importado: a planilha tem {problemas.length} linha(s) com problema.</strong>{' '}
+              Corrija na planilha e importe de novo. Nome não reconhecido também pode ser resolvido no quadro &quot;Nomes não reconhecidos&quot; abaixo.
+              <ul style={{ margin: '.5rem 0 0', paddingLeft: '1.25rem' }}>
+                {problemas.map(p => (
+                  <li key={p.linha}>
+                    <strong>Linha {p.linha}</strong>{' — '}
+                    {[p.dav && `DAV ${p.dav}`, p.cliente, p.produto, p.faturamento != null && brl(p.faturamento)].filter(Boolean).join(' · ')}
+                    {': '}{p.problemas.join('; ')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {conc.nao_explicado != null && Math.abs(conc.nao_explicado) > 0.01 && (
             <div className="ui-alert ui-alert-erro">
               {brl(conc.nao_explicado)} da diferença com o total da planilha não vem das linhas que ficaram de fora. Confira se o total da planilha está atualizado.
@@ -337,7 +355,7 @@ export default function ImportarVendasPage() {
 
           {res.com_erro.length > 0 && (
             <>
-              <div className="ui-section-label" style={{ marginTop: '1.25rem' }}>Linhas com erro (não serão importadas)</div>
+              <div className="ui-section-label" style={{ marginTop: '1.25rem' }}>Linhas com erro</div>
               <Tabela
                 linhas={res.com_erro}
                 chave={e => String(e.lida.linha)}
@@ -376,8 +394,8 @@ export default function ImportarVendasPage() {
             </label>
             <div style={{ display: 'flex', gap: '.5rem' }}>
               <button className="ui-btn ui-btn-ghost" onClick={() => setLeitura(null)} disabled={gravando}>Cancelar</button>
-              <button className="ui-btn ui-btn-primary" onClick={gravar} disabled={gravando || !aGravar.length || !competencia}>
-                {gravando ? 'Gravando...' : `Importar ${aGravar.length} vendas (${brl(aGravar.reduce((s, v) => s + v.venda.faturamento, 0))})`}
+              <button className="ui-btn ui-btn-primary" onClick={gravar} disabled={gravando || !aGravar.length || !competencia || problemas.length > 0}>
+                {gravando ? 'Gravando...' : problemas.length ? 'Corrija a planilha para importar' : `Importar ${aGravar.length} vendas (${brl(aGravar.reduce((s, v) => s + v.venda.faturamento, 0))})`}
               </button>
             </div>
           </div>

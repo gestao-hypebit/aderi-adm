@@ -170,3 +170,23 @@ export function conciliar(leitura: LeituraPlanilha, res: Resolucao) {
   }
 }
 export type Conciliacao = ReturnType<typeof conciliar>
+
+// Problemas que bloqueiam a importação: a planilha tem que ser corrigida e importada de novo.
+// Canceladas não contam. Nome não reconhecido também pode ser resolvido mapeando no sistema.
+export type ProblemaPlanilha = { linha: number; dav: string; cliente: string; produto: string; faturamento: number | null; problemas: string[] }
+
+export function problemasPlanilha(leitura: LeituraPlanilha, res: Resolucao): ProblemaPlanilha[] {
+  const erros = new Map(res.com_erro.map(e => [e.lida.linha, e.erros]))
+  const out: ProblemaPlanilha[] = []
+  for (const l of leitura.linhas) {
+    if (l.ignorada === 'cancelada') continue
+    const p: string[] = []
+    if (l.ignorada === 'sem_data') p.push(l.data_bruta ? `Data inválida na coluna A ("${l.data_bruta}")` : 'Sem data na coluna A')
+    p.push(...(erros.get(l.linha) ?? []))
+    // Verde Agro sempre tem custo de compra; venda direta (comissão da fábrica) não tem
+    const verde = resolverNome('modalidade', l.modalidade, MODALIDADES, []) === 'VERDE_AGRO'
+    if (verde && (l.quantidade ?? 0) > 0 && custoPendente(l.custo_unitario)) p.push('Sem custo unitário na coluna M (a planilha conta como custo zero)')
+    if (p.length) out.push({ linha: l.linha, dav: l.dav, cliente: l.cliente, produto: l.produto, faturamento: l.faturamento, problemas: p })
+  }
+  return out
+}
