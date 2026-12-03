@@ -57,3 +57,41 @@ describe.skipIf(!temPlanilhas)('cálculo × planilhas mensais, linha a linha', (
     expect(divergentes).toEqual([])
   }, 120_000)
 })
+
+// Nov/26 em diante: coluna P "TOTAL" inserida e o par do imposto sobre a venda (1%) em AB/AC,
+// o que desloca tudo à direita. A importação acha as colunas pelo cabeçalho.
+// V custo financeiro, AC imposto sobre a venda, AG imposto, AI resultado após impostos, AN comissão.
+const NOVEMBRO = '011 - NOVEMBRO - 26 - AD.xlsx'
+describe.skipIf(!fs.existsSync(path.join(PASTA, NOVEMBRO)))('cálculo × planilha de novembro/26 (colunas novas)', () => {
+  it('lê pelo cabeçalho e bate com a planilha ao centavo', async () => {
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.readFile(path.join(PASTA, NOVEMBRO))
+    const ws = wb.worksheets[0]
+    const leitura = planilhaAd.ler(wb, NOVEMBRO)
+    expect(leitura.competencia).toBe('2026-11-01')
+    expect(leitura.taxa_juros_mensal).toBe(0.022)
+    const l29 = leitura.linhas.find(l => l.linha === 29)!
+    expect([l29.custo_unitario, l29.frete_unitario, l29.data_pagamento_compra, l29.data_recebimento, l29.aliquota_imposto])
+      .toEqual([1930, 190, '2026-11-10', '2026-11-30', 0.3])
+
+    const divergentes: string[] = []
+    let conferidas = 0
+    for (const { venda: v } of resolverLeitura(leitura, CAD, { ...PARAMETROS_VENDA_PADRAO, aliquota_imposto_venda: 0.01 }).validas) {
+      const c = calcularVenda(v)
+      if (c.custo_pendente) continue
+      conferidas++
+      const col = (n: number) => numero(celula(ws, v.linha_origem, n)) ?? 0
+      const pares: [string, number, number][] = [
+        ['fin', c.custo_financeiro!, col(22)],
+        ['impVenda', c.imposto_venda!, col(29)],
+        ['imp', c.imposto!, col(33)],
+        ['res', c.resultado_apos_imposto!, col(35)],
+        ['com', c.comissao!, col(40)],
+      ]
+      const ruins = pares.filter(([, a, b]) => Math.abs(a - b) > 0.01)
+      if (ruins.length) divergentes.push(`L${v.linha_origem}: ${ruins.map(([k, a, b]) => `${k} ${a.toFixed(2)}≠${b.toFixed(2)}`).join(' ')}`)
+    }
+    expect(conferidas).toBeGreaterThan(100)
+    expect(divergentes).toEqual([])
+  }, 60_000)
+})
