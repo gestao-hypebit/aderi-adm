@@ -13,7 +13,7 @@ import EntregasPedido from './EntregasPedido'
 import DocumentoCotacao, { DOC_CSS, type DadosDocumento, type TipoDocumento } from './Documento'
 import { elementoParaPdf } from '@/lib/pdf'
 import EnvioPdfModal from '@/app/components/EnvioPdfModal'
-import { ehGestao } from '@/lib/permissoes'
+import { ehGestao, pode } from '@/lib/permissoes'
 import {
   ItemCotacao, ParametrosCotacao, PARAMETROS_PADRAO, STATUS_COTACAO, etapaDe, CalculoItem, MOTIVOS_PERDA, PEDIDO_STATUS, PAGAMENTO_STATUS,
   calcularTotais, itemVazio, itemDoBanco, parametrosDoBanco, brl, num, pct, dataCurta, textoVencimento, VIDE_OBS, precoMinimo, abaixoDoMinimo, menorMargem, liberadaPelaMargem,
@@ -125,6 +125,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
   const [produtos, setProdutos] = useState<ProdutoCadastro[]>([])
   const [clientes, setClientes] = useState<ClienteOpcao[]>([])
   const [admin, setAdmin] = useState(false)
+  const [gestaoCargas, setGestaoCargas] = useState(false)
   const [autor, setAutor] = useState('')
   const [autorTel, setAutorTel] = useState('')
   // ?aba=pedido (vindo da lista de pedidos) abre direto na aba do documento
@@ -172,6 +173,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
       const conf = cfg ? { margem_minima: Number(cfg.margem_minima), validade_cotacao_dias: cfg.validade_cotacao_dias, dias_followup: cfg.dias_followup } : CONFIG_PADRAO
       setConfig(conf)
       setAdmin(ehGestao(perfil))
+      setGestaoCargas(pode(perfil, 'cotacoes', 'pedidos'))
       // resultado (custos) é só da gestão; o pedido o consultor acompanha sem editar
       if (!ehGestao(perfil)) setAba(a => (a === 'resultado' ? 'cotacao' : a))
       setProdutos((prods ?? []).map(p => ({ ...p, preco_tabela: Number(p.preco_tabela) })))
@@ -848,7 +850,7 @@ export default function CotacaoEditor({ cotacaoId, base }: Props) {
             </div>
           </div>
           {aba === 'pedido' && cotacaoId && (cab.status === 'efetivada' || cab.pedido_status) && (
-            <EntregasPedido cotacaoId={cotacaoId} itens={itens} onMudou={recarregarPedido} somenteLeitura={!admin} />
+            <EntregasPedido cotacaoId={cotacaoId} itens={itens} onMudou={recarregarPedido} gestao={gestaoCargas} somenteLeitura={!gestaoCargas && cab.pedido_status === 'cancelado'} />
           )}
           {aba === 'pedido' && (cab.status === 'efetivada' || cab.pedido_status) && (() => {
             const pago = cab.pagamento_status === 'pago'

@@ -5,8 +5,8 @@ import { MESES_CURTOS } from './vendas'
 const COLUNAS_META: ColunaExcel[] = [
   { titulo: 'Meta do ano', formato: 'brl' }, { titulo: 'Realizado', formato: 'brl' }, { titulo: '% realizado', formato: 'pct' },
   { titulo: 'Falta', formato: 'brl' }, { titulo: '% falta', formato: 'pct' },
-  { titulo: 'Meta do ciclo', formato: 'brl' }, { titulo: 'Desvio do ciclo', formato: 'brl' }, { titulo: '% desvio do ciclo', formato: 'pct' },
-  { titulo: 'Meta ciclo + 1', formato: 'brl' }, { titulo: 'Desvio ciclo + 1', formato: 'brl' }, { titulo: '% desvio ciclo + 1', formato: 'pct' },
+  { titulo: 'Meta do período', formato: 'brl' }, { titulo: 'Desvio do período', formato: 'brl' }, { titulo: '% desvio do período', formato: 'pct' },
+  { titulo: 'Meta período + 1', formato: 'brl' }, { titulo: 'Desvio período + 1', formato: 'brl' }, { titulo: '% desvio período + 1', formato: 'pct' },
   { titulo: 'Precisa vender', formato: 'brl' },
 ]
 const valoresMeta = (l: LinhaMeta) => [
@@ -14,8 +14,8 @@ const valoresMeta = (l: LinhaMeta) => [
   l.meta_ciclo_mais_1, l.desvio_ciclo_mais_1, l.pct_desvio_ciclo_mais_1, l.precisa_proximo_mes,
 ]
 
-export function abasPainel(p: Painel, ano: number, mesRef: number): AbaExcel[] {
-  const ref = `jan–${MESES_CURTOS[mesRef - 1]}/${ano}`
+export function abasPainel(p: Painel, ano: number, mesRef: number, mesDe = 1): AbaExcel[] {
+  const ref = `${mesDe === mesRef ? '' : `${MESES_CURTOS[mesDe - 1]}–`}${MESES_CURTOS[mesRef - 1]}/${ano}`
   const div = (a: number, b: number) => (b ? a / b : null)
   const totalMix = p.mix.DIF + p.mix.CONV
   const totalMod = p.modalidade.VERDE_AGRO + p.modalidade.VENDA_DIRETA

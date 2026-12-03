@@ -9,7 +9,9 @@ import { baixarXlsx } from '@/lib/metas/excel'
 import { abasPainel } from '@/lib/metas/painelExcel'
 import { baixarArquivo, elementoParaPdf } from '@/lib/pdf'
 import { faixaAtingimento, montarPainel, type Faixa, type LinhaMeta, type ValorMensal } from '@/lib/metas/painel'
-import { buscarTodas, competenciaBR, MESES_CURTOS, vendaCompleta, vendaDoBanco, type VendaCompleta, type VendaRow } from '@/lib/metas/vendas'
+import { buscarTodas, competenciaBR, MESES_CURTOS, MODALIDADE_ROTULO, vendaCompleta, vendaDoBanco, type VendaCompleta, type VendaRow } from '@/lib/metas/vendas'
+import { dataBR } from '@/lib/csv'
+import Tabela from '@/app/components/Tabela'
 import { Kpi, pct } from './Comum'
 import { EvolucaoMensal, ToneladasMes } from './GraficosMetas'
 
@@ -23,16 +25,26 @@ const FAIXA: Record<Faixa, { cor: string; fundo: string; texto: string; rotulo: 
   verde: { cor: '#0ca30c', fundo: '#e5f5e5', texto: '#006300', rotulo: 'Atingida' },
 }
 
+const TIPO_ROTULO: Record<string, string> = { DIF: 'Diferenciado', CONV: 'Convencional' }
+
 const hojeSP = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+const mm = (n: number) => String(n).padStart(2, '0')
 
 export default function PainelMetasPage() {
   const supabase = createClient()
   const anoAtual = Number(hojeSP().slice(0, 4))
   const [dados, setDados] = useState<DadosCadastro | null>(null)
-  const [ano, setAno] = useState(anoAtual)
-  const [mesRef, setMesRef] = useState(Number(hojeSP().slice(5, 7)))
+  // Período no padrão das outras telas (De/Até, AAAA-MM). Metas são anuais: os dois ficam no mesmo ano.
+  const [de, setDe] = useState(`${anoAtual}-01`)
+  const [ate, setAte] = useState(hojeSP().slice(0, 7))
+  const ano = Number(ate.slice(0, 4))
+  const mesRef = Number(ate.slice(5, 7))
+  const mesDe = Math.min(Number(de.slice(5, 7)), mesRef)
   const [unidade, setUnidade] = useState('')
   const [grupo, setGrupo] = useState('')
+  const [consultor, setConsultor] = useState('')
+  const [buscaCliente, setBuscaCliente] = useState('')
+  const [porCliente, setPorCliente] = useState(false)
   const [visao, setVisao] = useState<Visao>('ano')
   const [porUnidade, setPorUnidade] = useState(false)
 
@@ -41,7 +53,6 @@ export default function PainelMetasPage() {
   const [vendas, setVendas] = useState<VendaCompleta[]>([])
   const [aCompletar, setACompletar] = useState<VendaRow[]>([])
   const [pedidos, setPedidos] = useState<EmPedido[]>([])
-  const [anos, setAnos] = useState<number[]>([anoAtual])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [exportando, setExportando] = useState<'' | 'pdf' | 'excel'>('')
@@ -49,7 +60,6 @@ export default function PainelMetasPage() {
 
   useEffect(() => {
     carregarCadastros(supabase).then(setDados).catch(() => setErro('Não foi possível carregar os cadastros.'))
-    supabase.from('metas').select('ano').then(({ data }) => setAnos(xs => [...new Set([...xs, ...(data ?? []).map(d => d.ano as number)])].sort((a, b) => b - a)))
   }, [])
 
   useEffect(() => {
@@ -92,26 +102,74 @@ export default function PainelMetasPage() {
   }, [ano])
 
   const painel = useMemo(() => dados && montarPainel({
-    filtro: { ano, mes_ref: mesRef, unidade: unidade ? Number(unidade) : undefined, grupo: grupo ? Number(grupo) : undefined },
+    filtro: { ano, mes_ref: mesRef, mes_de: mesDe, unidade: unidade ? Number(unidade) : undefined, consultor: consultor || undefined, grupo: grupo ? Number(grupo) : undefined },
     metas, vendas, anterior,
     grupos: dados.grupos.map(g => ({ id: g.id, nome: g.nome })),
     unidades: dados.unidades.map(u => ({ id: u.id, nome: `${u.codigo} · ${u.nome}` })),
     consultores: dados.consultores.map(c => ({ id: c.id, nome: c.nome, unidade_id: c.unidade_id })),
-  }), [dados, ano, mesRef, unidade, grupo, metas, vendas, anterior])
+  }), [dados, ano, mesRef, mesDe, unidade, consultor, grupo, metas, vendas, anterior])
+
+  // Vendas do período com os mesmos filtros do painel, para a lista por cliente
+  const vendasPeriodo = useMemo(() => {
+    const termo = buscaCliente.trim().toLocaleLowerCase('pt-BR')
+    return vendas.filter(v => {
+      const m = Number(v.competencia.slice(5, 7))
+      return m >= mesDe && m <= mesRef
+        && (!unidade || v.unidade_id === Number(unidade))
+        && (!consultor || v.consultor_id === consultor)
+        && (!grupo || v.grupo_id === Number(grupo))
+        && (!termo || v.cliente.toLocaleLowerCase('pt-BR').includes(termo))
+    })
+  }, [vendas, mesDe, mesRef, unidade, consultor, grupo, buscaCliente])
+  const nomeConsultor = (id: string) => dados?.consultores.find(c => c.id === id)?.nome ?? '—'
+  const resumoClientes = useMemo(() => {
+    const m = new Map<string, { cliente: string; qtd: number; total: number; consultores: Set<string>; ultima: string }>()
+    for (const v of vendasPeriodo) {
+      const k = v.cliente.trim().toUpperCase()
+      const r = m.get(k) ?? { cliente: v.cliente, qtd: 0, total: 0, consultores: new Set<string>(), ultima: '' }
+      r.qtd++
+      r.total += v.faturamento
+      r.consultores.add(v.consultor_id)
+      if (v.data > r.ultima) r.ultima = v.data
+      m.set(k, r)
+    }
+    return [...m.values()].sort((a, b) => b.total - a.total)
+  }, [vendasPeriodo])
 
   // Pedido em aberto → consultor (pelo usuário que criou a cotação) → unidade
   const emPedido = useMemo(() => {
     if (!dados) return { valor: 0, qtd: 0 }
-    const lista = pedidos.filter(p => !unidade || dados.consultores.find(x => x.profile_id === p.consultor_id)?.unidade_id === Number(unidade))
+    const lista = pedidos.filter(p => {
+      const c = dados.consultores.find(x => x.profile_id === p.consultor_id)
+      return (!unidade || c?.unidade_id === Number(unidade)) && (!consultor || c?.id === consultor)
+    })
     return { valor: lista.reduce((s, p) => s + p.valor, 0), qtd: lista.length }
-  }, [pedidos, dados, unidade])
+  }, [pedidos, dados, unidade, consultor])
 
   const lim = dados?.config
   const faixa = (p: number | null) => faixaAtingimento(p, lim?.limite_amarelo, lim?.limite_verde)
   const mesNome = MESES_CURTOS[mesRef - 1]
+  const deNome = MESES_CURTOS[mesDe - 1]
   const mesSeguinte = MESES_CURTOS[Math.min(12, mesRef + 1) - 1]
+  const desdeJan = mesDe === 1
+  const umMes = mesDe === mesRef
+  const periodo = umMes ? mesNome : `${deNome}–${mesNome}`
 
-  const sufixo = `${ano}-${String(mesRef).padStart(2, '0')}`
+  // Mudou o ano de um lado: o outro acompanha; De nunca passa do Até
+  function mudarPeriodo(novoDe: string, novoAte: string) {
+    if (!novoDe || !novoAte) return
+    if (novoAte.slice(0, 4) !== ate.slice(0, 4)) { setCarregando(true); novoDe = `${novoAte.slice(0, 4)}-${novoDe.slice(5, 7)}` }
+    else if (novoDe.slice(0, 4) !== de.slice(0, 4)) { setCarregando(true); novoAte = `${novoDe.slice(0, 4)}-${novoAte.slice(5, 7)}` }
+    if (novoDe > novoAte) { if (novoDe !== de) novoAte = novoDe; else novoDe = novoAte }
+    // Mês/período que não começa em janeiro: a tabela abre na meta do período
+    if (!novoDe.endsWith('-01') && visao === 'ano') setVisao('ciclo')
+    setDe(novoDe)
+    setAte(novoAte)
+  }
+  function verMes(m: number) { mudarPeriodo(`${ano}-${mm(m)}`, `${ano}-${mm(m)}`) }
+
+
+  const sufixo = `${ano}-${mm(mesDe)}${umMes ? '' : `-a-${mm(mesRef)}`}`
   async function exportarPdf() {
     if (!conteudoRef.current) return
     setExportando('pdf')
@@ -120,7 +178,16 @@ export default function PainelMetasPage() {
   async function exportarExcel() {
     if (!painel) return
     setExportando('excel')
-    try { await baixarXlsx(`painel-metas-${sufixo}`, abasPainel(painel, ano, mesRef)) } finally { setExportando('') }
+    try {
+      await baixarXlsx(`painel-metas-${sufixo}`, [...abasPainel(painel, ano, mesRef, mesDe), {
+        nome: 'Vendas por cliente',
+        colunas: [{ titulo: 'Data', formato: 'data' }, { titulo: 'DAV' }, { titulo: 'Cliente', largura: 34 }, { titulo: 'Produto', largura: 28 }, { titulo: 'Qtd.', formato: 'num' },
+          { titulo: 'Valor unitário', formato: 'brl' }, { titulo: 'Valor total', formato: 'brl' }, { titulo: 'Consultor' }, { titulo: 'Modalidade' }, { titulo: 'DIF/CONV' }],
+        linhas: [...vendasPeriodo].sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR') || a.data.localeCompare(b.data))
+          .map(v => [v.data, v.dav, v.cliente, v.produto, v.quantidade, v.preco_unitario, v.faturamento, nomeConsultor(v.consultor_id), MODALIDADE_ROTULO[v.modalidade], TIPO_ROTULO[v.tipo]]),
+        total: ['Total', null, `${resumoClientes.length} cliente(s)`, null, null, null, vendasPeriodo.reduce((s, v) => s + v.faturamento, 0), null, null, null],
+      }])
+    } finally { setExportando('') }
   }
 
   if (erro) return <div className="ui-alert ui-alert-erro">{erro}</div>
@@ -147,7 +214,7 @@ export default function PainelMetasPage() {
       <div className="ui-page-header">
         <div>
           <div className="ui-title">Metas comerciais</div>
-          <div className="ui-sub">Realizado = vendas faturadas por mês de referência, de janeiro até {mesNome}/{ano}.</div>
+          <div className="ui-sub">Realizado = vendas faturadas por mês de referência, {umMes ? `em ${mesNome}/${ano}` : `de ${deNome} até ${mesNome}/${ano}`}.</div>
         </div>
         <div className="ui-header-actions">
           <button className="ui-btn ui-btn-ghost" onClick={exportarExcel} disabled={!painel || !!exportando}>{exportando === 'excel' ? 'Gerando...' : 'Excel'}</button>
@@ -168,22 +235,25 @@ export default function PainelMetasPage() {
       <div className="ui-card ui-card-pad" style={{ marginBottom: '1.25rem', paddingBottom: '.25rem' }}>
         <div className="mt-filtros">
           <div className="ui-field">
-            <label className="ui-label">Ano</label>
-            <select className="ui-select ui-select-sm" value={ano} onChange={e => { setCarregando(true); setAno(Number(e.target.value)) }}>
-              {anos.map(a => <option key={a} value={a}>{a}</option>)}
-            </select>
+            <label className="ui-label">De (mês ref.)</label>
+            <input type="month" className="ui-input ui-input-sm" value={de} onChange={e => mudarPeriodo(e.target.value, ate)} />
           </div>
           <div className="ui-field">
-            <label className="ui-label">Mês de referência</label>
-            <select className="ui-select ui-select-sm" value={mesRef} onChange={e => setMesRef(Number(e.target.value))}>
-              {MESES_CURTOS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-            </select>
+            <label className="ui-label">Até</label>
+            <input type="month" className="ui-input ui-input-sm" value={ate} onChange={e => mudarPeriodo(de, e.target.value)} />
           </div>
           <div className="ui-field">
             <label className="ui-label">Unidade</label>
-            <select className="ui-select ui-select-sm" value={unidade} onChange={e => setUnidade(e.target.value)}>
+            <select className="ui-select ui-select-sm" value={unidade} onChange={e => { setUnidade(e.target.value); setConsultor('') }}>
               <option value="">Todas</option>
               {dados?.unidades.map(u => <option key={u.id} value={u.id}>{u.codigo} · {u.nome}</option>)}
+            </select>
+          </div>
+          <div className="ui-field">
+            <label className="ui-label">Consultor</label>
+            <select className="ui-select ui-select-sm" value={consultor} onChange={e => setConsultor(e.target.value)}>
+              <option value="">Todos</option>
+              {dados?.consultores.filter(c => !unidade || c.unidade_id === Number(unidade)).map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           </div>
           <div className="ui-field">
@@ -194,33 +264,51 @@ export default function PainelMetasPage() {
             </select>
           </div>
         </div>
+        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', margin: '.1rem 0 .75rem' }}>
+          <Segmentado
+            valor={desdeJan && !umMes ? 'ciclo' : umMes ? 'mes' : 'outro'}
+            onChange={v => v === 'ciclo' ? mudarPeriodo(`${ano}-01`, ate) : verMes(mesRef)}
+            opcoes={[['ciclo', `Acumulado jan–${mesNome}`], ['mes', `Só ${mesNome}`], ...(!desdeJan && !umMes ? [['outro', `Período ${periodo}`] as ['outro', string]] : [])]}
+          />
+        </div>
       </div>
 
       {carregando || !painel || !t ? <div className="ui-skeleton" style={{ height: 420 }} /> : (
         <div ref={conteudoRef} style={{ background: 'var(--fundo)' }}>
           <div className="ui-hint" style={{ margin: '0 0 .75rem' }}>
-            Aderi Agro · Metas {ano} · referência {mesNome}
+            Aderi Agro · Metas {ano} · {umMes ? `mês ${mesNome}` : `período ${periodo}`}
             {unidade && ` · unidade ${dados?.unidades.find(u => u.id === Number(unidade))?.codigo}`}
+            {consultor && ` · ${nomeConsultor(consultor)}`}
             {grupo && ` · ${dados?.grupos.find(g => g.id === Number(grupo))?.nome}`}
             {' · gerado em '}{new Date().toLocaleDateString('pt-BR')}
           </div>
           <div className="ui-kpis">
-            <Kpi rotulo={`Meta ${ano}`} valor={brl(t.meta_ano)} sub={`ciclo jan–${mesNome}: ${brl(t.meta_ciclo)}`} />
-            <Kpi rotulo={`Realizado até ${mesNome}`} valor={brl(t.realizado)} sub={`${pct(t.pct)} da meta do ano`} cor={FAIXA[faixa(t.pct) ?? 'vermelho'].cor} />
-            <Kpi rotulo="Desvio do ciclo" valor={brl(t.desvio_ciclo)} sub={`${pct(t.pct_desvio_ciclo)} sobre a meta jan–${mesNome}`} />
-            <Kpi rotulo={`Para fechar jan–${mesSeguinte}`} valor={brl(t.precisa_proximo_mes)} sub={`meta acumulada ${brl(t.meta_ciclo_mais_1)}`} />
+            {desdeJan ? (
+              <>
+                <Kpi rotulo={`Meta ${ano}`} valor={brl(t.meta_ano)} sub={`${umMes ? 'mês' : 'ciclo'} ${periodo}: ${brl(t.meta_ciclo)}`} />
+                <Kpi rotulo={umMes ? `Realizado em ${mesNome}` : `Realizado até ${mesNome}`} valor={brl(t.realizado)} sub={`${pct(t.pct)} da meta do ano`} cor={FAIXA[faixa(t.pct) ?? 'vermelho'].cor} />
+              </>
+            ) : (
+              <>
+                <Kpi rotulo={umMes ? `Meta de ${mesNome}/${ano}` : `Meta ${periodo}/${ano}`} valor={brl(t.meta_ciclo)} sub={`meta do ano: ${brl(t.meta_ano)}`} />
+                <Kpi rotulo={umMes ? `Realizado em ${mesNome}` : `Realizado ${periodo}`} valor={brl(t.realizado)} sub={`${pct(t.pct_ciclo)} da meta ${umMes ? 'do mês' : 'do período'} · ${pct(t.pct)} do ano`} cor={FAIXA[faixa(t.pct_ciclo) ?? 'vermelho'].cor} />
+              </>
+            )}
+            <Kpi rotulo={desdeJan && !umMes ? 'Desvio do ciclo' : umMes ? 'Desvio do mês' : 'Desvio do período'} valor={brl(t.desvio_ciclo)} sub={`${pct(t.pct_desvio_ciclo)} sobre a meta ${periodo}`} />
+            <Kpi rotulo={`Para fechar ${deNome}–${mesSeguinte}`} valor={brl(t.precisa_proximo_mes)} sub={`meta acumulada ${brl(t.meta_ciclo_mais_1)}`} />
             <Kpi rotulo="Em pedido" valor={brl(emPedido.valor)} sub={`${emPedido.qtd} pedido(s) fechado(s), fora do realizado`} />
           </div>
 
           <div className="ui-card ui-card-pad" style={{ marginBottom: '1.25rem' }}>
-            <div className="ui-card-title" style={{ marginBottom: '.6rem' }}>Ranking por % da meta do ano</div>
+            <div className="ui-card-title" style={{ marginBottom: '.6rem' }}>Ranking por % da meta {desdeJan ? 'do ano' : umMes ? `de ${mesNome}` : `${periodo}`}</div>
             {painel.ranking.map((r, i) => {
-              const fx = faixa(r.pct)
+              const p = desdeJan ? r.pct : r.pct_ciclo
+              const fx = faixa(p)
               return (
                 <div key={r.id} className="mt-rank">
                   <span><strong>{i + 1}.</strong> {r.nome}</span>
-                  <div className="mt-barra"><span style={{ width: `${Math.min(100, (r.pct ?? 0) * 100)}%`, background: fx ? FAIXA[fx].cor : '#ccc' }} /></div>
-                  <span>{pct(r.pct)} <SeloFaixa faixa={fx} /></span>
+                  <div className="mt-barra"><span style={{ width: `${Math.min(100, (p ?? 0) * 100)}%`, background: fx ? FAIXA[fx].cor : '#ccc' }} /></div>
+                  <span>{pct(p)} <SeloFaixa faixa={fx} /></span>
                 </div>
               )
             })}
@@ -228,7 +316,7 @@ export default function PainelMetasPage() {
               <>
                 <div className="ui-section-label" style={{ margin: '1rem 0 .4rem' }}>Consultores</div>
                 <div style={{ overflowX: 'auto' }}>
-                  <TabelaMeta linhas={painel.consultores} visao="ano" faixa={faixa} rotulo="Consultor" />
+                  <TabelaMeta linhas={painel.consultores} visao={desdeJan ? 'ano' : 'ciclo'} faixa={faixa} rotulo="Consultor" />
                 </div>
               </>
             )}
@@ -238,7 +326,7 @@ export default function PainelMetasPage() {
             <div className="ui-card-header" style={{ flexWrap: 'wrap' }}>
               <div className="ui-card-title">Meta × realizado</div>
               <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-                <Segmentado valor={visao} onChange={setVisao} opcoes={[['ano', `Ano ${ano}`], ['ciclo', `Ciclo jan–${mesNome}`], ['ciclo1', `Ciclo + 1 (jan–${mesSeguinte})`]]} />
+                <Segmentado valor={visao} onChange={setVisao} opcoes={[['ano', `Ano ${ano}`], ['ciclo', desdeJan && !umMes ? `Ciclo ${periodo}` : umMes ? `Mês ${mesNome}` : `Período ${periodo}`], ['ciclo1', `${desdeJan && !umMes ? 'Ciclo' : umMes ? 'Mês' : 'Período'} + 1 (${deNome}–${mesSeguinte})`]]} />
                 <Segmentado valor={porUnidade ? 'u' : 'g'} onChange={v => setPorUnidade(v === 'u')} opcoes={[['g', 'Por grupo'], ['u', 'Por unidade']]} />
               </div>
             </div>
@@ -247,7 +335,7 @@ export default function PainelMetasPage() {
             </div>
           </div>
 
-          <div style={{ marginBottom: '1.25rem' }}><EvolucaoMensal mensal={painel.mensal} ano={ano} mesRef={mesRef} /></div>
+          <div style={{ marginBottom: '1.25rem' }}><EvolucaoMensal mensal={painel.mensal} ano={ano} periodo={periodo} /></div>
 
           <div className="mt-grade">
             <Divisao titulo="Mix DIF × CONV" partes={[['DIF (diferenciado)', painel.mix.DIF, '#1a7f4b'], ['CONV (convencional)', painel.mix.CONV, '#E67E22']]} />
@@ -259,6 +347,55 @@ export default function PainelMetasPage() {
           <div className="mt-grade">
             <TabelaResultado titulo="Resultado por consultor" linhas={painel.resultadoPorConsultor} />
             <TabelaResultado titulo="Resultado por grupo" linhas={painel.resultadoPorGrupo} />
+          </div>
+
+          <div className="ui-card" style={{ marginBottom: '1.25rem' }}>
+            <div className="ui-card-header" style={{ flexWrap: 'wrap' }}>
+              <div>
+                <div className="ui-card-title">Vendas por cliente</div>
+                <div className="ui-hint">{vendasPeriodo.length} venda(s) de {resumoClientes.length} cliente(s) em {periodo}/{ano}{consultor && ` · ${nomeConsultor(consultor)}`}, somando {brl(vendasPeriodo.reduce((s, v) => s + v.faturamento, 0))}</div>
+              </div>
+              <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <input className="ui-input ui-input-sm" style={{ width: 200 }} placeholder="Buscar cliente" value={buscaCliente} onChange={e => setBuscaCliente(e.target.value)} />
+                <Segmentado valor={porCliente ? 'c' : 'v'} onChange={v => setPorCliente(v === 'c')} opcoes={[['v', 'Vendas'], ['c', 'Total por cliente']]} />
+              </div>
+            </div>
+            {porCliente ? (
+              <Tabela
+                embutida
+                linhas={resumoClientes}
+                chave={r => r.cliente}
+                reiniciar={`${periodo}|${unidade}|${consultor}|${grupo}|${buscaCliente}`}
+                vazio="Nenhuma venda nesse período."
+                colunas={[
+                  { id: 'cliente', titulo: 'Cliente', celula: r => r.cliente, ordenar: (a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR') },
+                  { id: 'consultor', titulo: 'Consultor', celula: r => [...r.consultores].map(nomeConsultor).join(', '), ocultar: 'celular' },
+                  { id: 'qtd', titulo: 'Vendas', celula: r => r.qtd, alinhar: 'dir', ordenar: (a, b) => a.qtd - b.qtd },
+                  { id: 'ultima', titulo: 'Última venda', celula: r => dataBR(r.ultima), ordenar: (a, b) => a.ultima.localeCompare(b.ultima), ocultar: 'tablet' },
+                  { id: 'total', titulo: 'Valor total', celula: r => <strong>{brl(r.total)}</strong>, alinhar: 'dir', ordenar: (a, b) => a.total - b.total },
+                ]}
+              />
+            ) : (
+              <Tabela
+                embutida
+                linhas={vendasPeriodo}
+                chave={v => v.id}
+                reiniciar={`${periodo}|${unidade}|${consultor}|${grupo}|${buscaCliente}`}
+                ordemInicial={{ coluna: 'cliente', direcao: 'asc' }}
+                vazio="Nenhuma venda nesse período."
+                colunas={[
+                  { id: 'data', titulo: 'Data', celula: v => dataBR(v.data), ordenar: (a, b) => a.data.localeCompare(b.data) },
+                  { id: 'dav', titulo: 'DAV', celula: v => v.dav ?? '—', ordenar: (a, b) => (a.dav ?? '').localeCompare(b.dav ?? '', 'pt-BR', { numeric: true }) },
+                  { id: 'cliente', titulo: 'Cliente', celula: v => v.cliente, ordenar: (a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR') || a.data.localeCompare(b.data) },
+                  { id: 'produto', titulo: 'Produto', celula: v => v.produto, ordenar: (a, b) => a.produto.localeCompare(b.produto, 'pt-BR'), ocultar: 'tablet' },
+                  { id: 'unit', titulo: 'Valor unitário', celula: v => brl(v.preco_unitario), alinhar: 'dir', ordenar: (a, b) => a.preco_unitario - b.preco_unitario },
+                  { id: 'total', titulo: 'Valor total', celula: v => <strong>{brl(v.faturamento)}</strong>, alinhar: 'dir', ordenar: (a, b) => a.faturamento - b.faturamento },
+                  { id: 'consultor', titulo: 'Consultor', celula: v => nomeConsultor(v.consultor_id), ordenar: (a, b) => nomeConsultor(a.consultor_id).localeCompare(nomeConsultor(b.consultor_id), 'pt-BR'), ocultar: 'celular' },
+                  { id: 'modalidade', titulo: 'Modalidade', celula: v => MODALIDADE_ROTULO[v.modalidade], ordenar: (a, b) => a.modalidade.localeCompare(b.modalidade), ocultar: 'celular' },
+                  { id: 'tipo', titulo: 'DIF/CONV', celula: v => TIPO_ROTULO[v.tipo], ordenar: (a, b) => a.tipo.localeCompare(b.tipo), ocultar: 'celular' },
+                ]}
+              />
+            )}
           </div>
         </div>
       )}
@@ -289,13 +426,13 @@ function TabelaMeta({ linhas, total, visao, faixa, rotulo }: { linhas: LinhaMeta
       { titulo: 'Falta', valor: l => brl(l.falta) },
       { titulo: '% falta', valor: l => pct(l.pct_falta) },
     ] : visao === 'ciclo' ? [
-      { titulo: 'Meta do ciclo', valor: l => brl(l.meta_ciclo) },
+      { titulo: 'Meta do período', valor: l => brl(l.meta_ciclo) },
       { titulo: 'Realizado', valor: l => brl(l.realizado) },
       { titulo: 'Desvio', valor: l => brl(l.desvio_ciclo) },
       { titulo: '% desvio', valor: l => pct(l.pct_desvio_ciclo) },
-      { titulo: 'Atingimento', valor: l => { const p = l.meta_ciclo ? l.realizado / l.meta_ciclo : null; return <>{pct(p)} <SeloFaixa faixa={faixa(p)} /></> } },
+      { titulo: 'Atingimento', valor: l => <>{pct(l.pct_ciclo)} <SeloFaixa faixa={faixa(l.pct_ciclo)} /></> },
     ] : [
-      { titulo: 'Meta ciclo + 1', valor: l => brl(l.meta_ciclo_mais_1) },
+      { titulo: 'Meta período + 1', valor: l => brl(l.meta_ciclo_mais_1) },
       { titulo: 'Realizado', valor: l => brl(l.realizado) },
       { titulo: 'Desvio', valor: l => brl(l.desvio_ciclo_mais_1) },
       { titulo: '% desvio', valor: l => pct(l.pct_desvio_ciclo_mais_1) },

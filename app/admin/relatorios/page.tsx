@@ -41,6 +41,9 @@ const RELATORIOS = [
   { href: '/admin/metas/comissoes', titulo: 'Comissões', Icon: IconDoc, cor: '#E67E22', fundo: '#fdf3e9',
     desc: 'Quanto cada consultor vendeu e quanto tem a receber no período, com PDF para baixar e a lista de vendas de cada um.',
     perguntas: ['Quanto tenho que pagar?', 'Quanto cada um vendeu?'] },
+  { href: '/admin/metas/resultados', titulo: 'Resultados', Icon: IconTrophy, cor: '#1a7f4b', fundo: '#eaf7ef',
+    desc: 'Lucro bruto, impostos, financeiro, comissão e resultado líquido no período, no geral, por consultor e por mês, com ranking de resultado.',
+    perguntas: ['Quanto sobrou no período?', 'Quem dá mais resultado?'] },
 ]
 
 export default function RelatoriosPage() {

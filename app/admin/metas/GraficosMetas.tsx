@@ -71,7 +71,7 @@ function TabelaMeses({ linhas, series }: { linhas: Record<string, number | strin
   )
 }
 
-export function EvolucaoMensal({ mensal, ano, mesRef }: { mensal: { mes: number; meta: number; realizado: number; anterior: number }[]; ano: number; mesRef: number }) {
+export function EvolucaoMensal({ mensal, ano, periodo }: { mensal: { mes: number; meta: number; realizado: number; anterior: number }[]; ano: number; periodo: string }) {
   const temAnterior = mensal.some(m => m.anterior)
   const series: Serie[] = [
     { chave: 'meta', nome: 'Meta', cor: COR_META, formato: brl },
@@ -80,7 +80,7 @@ export function EvolucaoMensal({ mensal, ano, mesRef }: { mensal: { mes: number;
   ]
   const dados = mensal.map(m => ({ ...m, rotulo: MESES_CURTOS[m.mes - 1] }))
   return (
-    <Cartao titulo="Evolução mensal" sub={`Meta × realizado mês a mês · referência: ${MESES_CURTOS[mesRef - 1]}`} series={series} tabela={<TabelaMeses linhas={dados} series={series} />}>
+    <Cartao titulo="Evolução mensal" sub={`Meta × realizado mês a mês · período: ${periodo}`} series={series} tabela={<TabelaMeses linhas={dados} series={series} />}>
       <ResponsiveContainer width="100%" height={280}>
         <ComposedChart data={dados} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={2} barCategoryGap="22%">
           <CartesianGrid vertical={false} stroke="#f2efea" />

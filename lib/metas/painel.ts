@@ -19,6 +19,7 @@ export type Nomeado = { id: number | string; nome: string }
 export type FiltroPainel = {
   ano: number
   mes_ref: number      // 1–12: fim do ciclo
+  mes_de?: number      // 1–12: início do período (padrão jan = ciclo do ano)
   unidade?: number
   consultor?: string   // filtra o realizado; a meta é a da unidade do consultor
   grupo?: number
@@ -28,14 +29,15 @@ export type LinhaMeta = {
   id: number | string
   nome: string
   meta_ano: number
-  realizado: number          // jan até o mês de referência
-  pct: number | null
+  realizado: number          // do início do período até o mês de referência
+  pct: number | null         // realizado ÷ meta do ano
   falta: number              // meta do ano − realizado (positivo = falta)
   pct_falta: number | null
-  meta_ciclo: number         // jan até o mês de referência
+  meta_ciclo: number         // do início do período até o mês de referência
+  pct_ciclo: number | null   // realizado ÷ meta do período
   desvio_ciclo: number       // realizado − meta do ciclo
   pct_desvio_ciclo: number | null
-  meta_ciclo_mais_1: number  // jan até o mês seguinte
+  meta_ciclo_mais_1: number  // do início do período até o mês seguinte
   desvio_ciclo_mais_1: number
   pct_desvio_ciclo_mais_1: number | null
   precisa_proximo_mes: number // quanto falta vender para cumprir o ciclo + 1
@@ -66,17 +68,18 @@ export function faixaAtingimento(pct: number | null, limiteAmarelo = 0.7, limite
   return pct < limiteAmarelo ? 'vermelho' : pct < limiteVerde ? 'amarelo' : 'verde'
 }
 
-function linha(id: number | string, nome: string, metas: ValorMensal[], realizado: number, mesRef: number): LinhaMeta {
-  const ate = (m: number) => soma(metas.filter(x => x.mes <= m).map(x => x.valor))
-  const meta_ano = ate(12)
-  const meta_ciclo = ate(mesRef)
-  const meta_ciclo_mais_1 = ate(Math.min(12, mesRef + 1))
+function linha(id: number | string, nome: string, metas: ValorMensal[], realizado: number, mesRef: number, mesDe = 1): LinhaMeta {
+  const entre = (de: number, a: number) => soma(metas.filter(x => x.mes >= de && x.mes <= a).map(x => x.valor))
+  const meta_ano = entre(1, 12)
+  const meta_ciclo = entre(mesDe, mesRef)
+  const meta_ciclo_mais_1 = entre(mesDe, Math.min(12, mesRef + 1))
   return {
     id, nome, meta_ano, realizado,
     pct: div(realizado, meta_ano),
     falta: meta_ano - realizado,
     pct_falta: div(meta_ano - realizado, meta_ano),
     meta_ciclo,
+    pct_ciclo: div(realizado, meta_ciclo),
     desvio_ciclo: realizado - meta_ciclo,
     pct_desvio_ciclo: div(realizado - meta_ciclo, meta_ciclo),
     meta_ciclo_mais_1,
@@ -108,16 +111,17 @@ export function montarPainel(args: {
     && (unidadeFiltro == null || v.unidade_id === unidadeFiltro)
     && (f.consultor == null || v.consultor_id === f.consultor)
     && (f.grupo == null || v.grupo_id === f.grupo))
-  const noCiclo = doAno.filter(v => mesDe(v.competencia) <= f.mes_ref)
+  const de = Math.min(f.mes_de ?? 1, f.mes_ref)
+  const noCiclo = doAno.filter(v => mesDe(v.competencia) >= de && mesDe(v.competencia) <= f.mes_ref)
   const realizadoDe = (vs: VendaPainel[]) => soma(vs.map(v => v.faturamento))
 
   const porGrupo = grupos
     .filter(g => f.grupo == null || g.id === f.grupo)
-    .map(g => linha(g.id, g.nome, metas.filter(m => m.grupo_id === g.id), realizadoDe(noCiclo.filter(v => v.grupo_id === g.id)), f.mes_ref))
+    .map(g => linha(g.id, g.nome, metas.filter(m => m.grupo_id === g.id), realizadoDe(noCiclo.filter(v => v.grupo_id === g.id)), f.mes_ref, de))
   const porUnidade = unidades
     .filter(u => unidadeFiltro == null || u.id === unidadeFiltro)
-    .map(u => linha(u.id, u.nome, metas.filter(m => m.unidade_id === u.id), realizadoDe(noCiclo.filter(v => v.unidade_id === u.id)), f.mes_ref))
-  const total = linha('total', 'Total', metas, realizadoDe(noCiclo), f.mes_ref)
+    .map(u => linha(u.id, u.nome, metas.filter(m => m.unidade_id === u.id), realizadoDe(noCiclo.filter(v => v.unidade_id === u.id)), f.mes_ref, de))
+  const total = linha('total', 'Total', metas, realizadoDe(noCiclo), f.mes_ref, de)
 
   const mensal = Array.from({ length: 12 }, (_, i) => ({
     mes: i + 1,
@@ -132,7 +136,7 @@ export function montarPainel(args: {
   const consultoresLinhas = consultores
     .filter(c => (unidadeFiltro == null || c.unidade_id === unidadeFiltro) && (f.consultor == null || c.id === f.consultor))
     // Não há meta por consultor: ele herda a meta da unidade dele
-    .map(c => linha(String(c.id), c.nome, metas.filter(m => m.unidade_id === c.unidade_id), realizadoDe(noCiclo.filter(v => v.consultor_id === c.id)), f.mes_ref))
+    .map(c => linha(String(c.id), c.nome, metas.filter(m => m.unidade_id === c.unidade_id), realizadoDe(noCiclo.filter(v => v.consultor_id === c.id)), f.mes_ref, de))
     .filter(c => c.realizado !== 0)
     .sort((a, b) => b.realizado - a.realizado)
 
@@ -144,7 +148,9 @@ export function montarPainel(args: {
     mix: somaPor('tipo', ['DIF', 'CONV']),
     modalidade: somaPor('modalidade', ['VERDE_AGRO', 'VENDA_DIRETA']),
     toneladas: Array.from({ length: 12 }, (_, i) => soma(doAno.filter(v => mesDe(v.competencia) === i + 1).map(v => v.toneladas ?? 0))),
-    ranking: porUnidade.filter(u => u.meta_ano > 0).map(u => ({ ...u, tipo: 'unidade' as const })).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0)),
+    // Ciclo desde janeiro: % da meta do ano (como na planilha); outro período: % da meta do período
+    ranking: porUnidade.filter(u => (de === 1 ? u.meta_ano : u.meta_ciclo) > 0).map(u => ({ ...u, tipo: 'unidade' as const }))
+      .sort((a, b) => (de === 1 ? (b.pct ?? 0) - (a.pct ?? 0) : (b.pct_ciclo ?? 0) - (a.pct_ciclo ?? 0))),
     consultores: consultoresLinhas,
     resultadoPorConsultor: consultores
       .filter(c => noCiclo.some(v => v.consultor_id === c.id))

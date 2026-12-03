@@ -19,10 +19,13 @@ const CAMINHAO = '<rect x="1" y="3" width="15" height="13"/><polygon points="16 
 const LIXO = '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
 const EDITAR = '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>'
 
-// somenteLeitura: consultor acompanha as cargas, mas quem registra é a gestão
-type Props = { cotacaoId: string; itens: ItemCotacao[]; onMudou: () => void; somenteLeitura?: boolean }
+// gestao: registra e mexe em qualquer carga. Consultor registra nos próprios pedidos e
+// só edita/exclui as cargas que ele mesmo lançou (mesma regra do banco).
+// somenteLeitura: ninguém registra (ex.: pedido cancelado)
+type Props = { cotacaoId: string; itens: ItemCotacao[]; onMudou: () => void; gestao?: boolean; somenteLeitura?: boolean }
 
-export default function EntregasPedido({ cotacaoId, itens, onMudou, somenteLeitura = false }: Props) {
+export default function EntregasPedido({ cotacaoId, itens, onMudou, gestao = false, somenteLeitura = false }: Props) {
+  const [usuario, setUsuario] = useState<string | null>(null)
   const [entregas, setEntregas] = useState<Entrega[]>([])
   const [carregando, setCarregando] = useState(true)
   const [form, setForm] = useState<(Form & { id?: string }) | null>(null)
@@ -37,6 +40,8 @@ export default function EntregasPedido({ cotacaoId, itens, onMudou, somenteLeitu
   }, [cotacaoId])
 
   useEffect(() => { const t = setTimeout(carregar, 0); return () => clearTimeout(t) }, [carregar])
+  useEffect(() => { createClient().auth.getUser().then(({ data }) => setUsuario(data.user?.id ?? null)) }, [])
+  const podeMexer = (e: Entrega) => !somenteLeitura && (gestao || (!!usuario && e.criado_por === usuario))
 
   const saldos = useMemo(() => saldoPorProduto(itens, entregas), [itens, entregas])
   const comSaldo = saldos.filter(s => s.saldo > 0.0001)
@@ -156,7 +161,7 @@ export default function EntregasPedido({ cotacaoId, itens, onMudou, somenteLeitu
         <div className="en-cargas">
           <div className="en-cargas-t">Cargas enviadas</div>
           {carregando ? <div className="ui-skeleton" style={{ height: 40 }} />
-            : entregas.length === 0 ? <div className="en-vazio">{somenteLeitura ? 'Nenhuma carga saiu ainda. As cargas aparecem aqui quando a gestão registra.' : <>Nenhuma carga registrada ainda. A cada caminhão que sair, clique em &quot;Registrar carga&quot;.</>}</div>
+            : entregas.length === 0 ? <div className="en-vazio">{somenteLeitura ? 'Nenhuma carga registrada.' : <>Nenhuma carga registrada ainda. A cada caminhão que sair, clique em &quot;Registrar carga&quot;.</>}</div>
             : entregas.map(e => (
               <div key={e.id} className="en-carga">
                 <span className="en-carga-ico"><Ic d={CAMINHAO} /></span>
@@ -165,7 +170,7 @@ export default function EntregasPedido({ cotacaoId, itens, onMudou, somenteLeitu
                   <small>{[e.nota_fiscal && `NF ${e.nota_fiscal}`, e.transportador, e.motorista && `Motorista: ${e.motorista}`, e.placa && `Placa ${e.placa}`].filter(Boolean).join(' · ') || 'Sem nota / transportador'}</small>
                   {e.observacao && <small>{e.observacao}</small>}
                 </div>
-                {!somenteLeitura && <>
+                {podeMexer(e) && <>
                 <button className="en-acao" title="Editar carga" onClick={() => { setErro(''); setForm({ id: e.id, produto_nome: e.produto_nome, quantidade: e.quantidade, data: e.data, nota_fiscal: e.nota_fiscal ?? '', transportador: e.transportador ?? '', motorista: e.motorista ?? '', placa: e.placa ?? '', observacao: e.observacao ?? '' }) }}><Ic d={EDITAR} size={13} /></button>
                 <button className="en-acao" title="Excluir carga" onClick={() => setExcluir(e)}><Ic d={LIXO} size={13} /></button>
                 </>}

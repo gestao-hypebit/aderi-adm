@@ -8,7 +8,7 @@ export type ChaveTela =
   | 'painel' | 'agenda'
   | 'visitas' | 'clientes' | 'consultores'
   | 'cotacoes' | 'aprovacoes' | 'orcamentos' | 'pedidos' | 'acompanhamento' | 'produtos'
-  | 'metas_painel' | 'metas_lancamentos' | 'metas_vendas' | 'metas_comissoes' | 'metas_importar' | 'metas_cadastro' | 'metas_configuracoes'
+  | 'metas_painel' | 'metas_lancamentos' | 'metas_vendas' | 'metas_comissoes' | 'metas_resultados' | 'metas_importar' | 'metas_cadastro' | 'metas_configuracoes'
   | 'relatorios'
 
 export type Tela = { chave: ChaveTela; grupo: string; label: string; href: string; descricao: string }
@@ -29,6 +29,7 @@ export const TELAS: Tela[] = [
   { chave: 'metas_lancamentos', grupo: 'Metas', label: 'Lançamentos', href: '/admin/metas/lancamentos', descricao: 'Planilha mensal de vendas (editar)' },
   { chave: 'metas_vendas', grupo: 'Metas', label: 'Vendas', href: '/admin/metas/vendas', descricao: 'Lista de vendas (incluir e editar)' },
   { chave: 'metas_comissoes', grupo: 'Metas', label: 'Comissões', href: '/admin/metas/comissoes', descricao: 'Relatório de comissões' },
+  { chave: 'metas_resultados', grupo: 'Metas', label: 'Resultados', href: '/admin/metas/resultados', descricao: 'Lucro bruto, impostos, financeiro, comissão e resultado líquido' },
   { chave: 'metas_importar', grupo: 'Metas', label: 'Importar vendas', href: '/admin/metas/importar', descricao: 'Importar relatório do ERP e planilha AD' },
   { chave: 'metas_cadastro', grupo: 'Metas', label: 'Cadastro de metas', href: '/admin/metas/cadastro', descricao: 'Definir as metas' },
   { chave: 'metas_configuracoes', grupo: 'Metas', label: 'Configurações', href: '/admin/metas/configuracoes', descricao: 'Parâmetros, grupos, unidades e consultores comerciais' },
@@ -40,7 +41,7 @@ export const GRUPOS_TELAS = [...new Set(TELAS.map(t => t.grupo))]
 // Combinações prontas para marcar de uma vez no formulário
 export const MODELOS: { nome: string; chaves: ChaveTela[] }[] = [
   { nome: 'Importação de vendas', chaves: ['metas_importar', 'metas_lancamentos'] },
-  { nome: 'Metas e comissões', chaves: ['metas_painel', 'metas_lancamentos', 'metas_vendas', 'metas_comissoes', 'metas_importar', 'metas_cadastro', 'metas_configuracoes'] },
+  { nome: 'Metas e comissões', chaves: ['metas_painel', 'metas_lancamentos', 'metas_vendas', 'metas_comissoes', 'metas_resultados', 'metas_importar', 'metas_cadastro', 'metas_configuracoes'] },
   { nome: 'Comercial', chaves: ['clientes', 'cotacoes', 'aprovacoes', 'orcamentos', 'pedidos', 'acompanhamento', 'produtos'] },
 ]
 

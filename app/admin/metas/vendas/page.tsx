@@ -1,7 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import GradeVendas from './GradeVendas'
 import { createClient } from '@/lib/supabase/client'
 import Tabela from '@/app/components/Tabela'
 import { brl } from '@/lib/cotacao'
@@ -25,11 +27,24 @@ function IconDownload() {
 
 const mesAtual = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7)
 
+const mesValido = (s: string | null) => (s && /^\d{4}-\d{2}$/.test(s) ? s : null)
+
 export default function VendasPage() {
+  return (
+    <Suspense fallback={<div className="ui-skeleton" style={{ height: 420 }} />}>
+      <Conteudo />
+    </Suspense>
+  )
+}
+
+function Conteudo() {
   const supabase = createClient()
+  const params = useSearchParams()
   const [dados, setDados] = useState<DadosCadastro | null>(null)
+  // Planilha: todas as colunas da importação, editável. Lista: o resumo de sempre.
+  const [visao, setVisao] = useState<'lista' | 'planilha'>(params.get('visao') === 'lista' ? 'lista' : 'planilha')
   const [filtros, setFiltros] = useState<FiltrosVendas>(() => ({
-    de: mesAtual().slice(0, 4) + '-01', ate: mesAtual(), unidade: '', grupo: '', modalidade: '', tipo: '', cliente: '', custoPendente: false, aCompletar: false, canceladas: false,
+    de: mesValido(params.get('de')) ?? mesAtual().slice(0, 4) + '-01', ate: mesValido(params.get('ate')) ?? mesAtual(), unidade: '', grupo: '', modalidade: '', tipo: '', cliente: '', custoPendente: false, aCompletar: false, canceladas: false,
   }))
   const [vendas, setVendas] = useState<VendaRow[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -154,6 +169,16 @@ export default function VendasPage() {
         <Kpi rotulo="Comissão" valor={brl(resumo.comissao)} sub={`margem líquida ${pct(resumo.margem_liquida)}`} />
       </div>
 
+      <div className="ui-segmented" style={{ marginBottom: '.75rem' }}>
+        <button type="button" className={visao === 'planilha' ? 'ativo' : ''} onClick={() => setVisao('planilha')}>Planilha completa (editar, margem, comissão, imposto...)</button>
+        <button type="button" className={visao === 'lista' ? 'ativo' : ''} onClick={() => setVisao('lista')}>Lista</button>
+      </div>
+
+      {visao === 'planilha' ? (
+        !dados || carregando ? <div className="ui-skeleton" style={{ height: 360 }} /> : (
+          <GradeVendas dados={dados} vendas={vendas} setVendas={setVendas} voltar={`/admin/metas/vendas?visao=planilha&de=${filtros.de}&ate=${filtros.ate}`} />
+        )
+      ) : (
       <Tabela
         linhas={vendas}
         chave={v => v.id}
@@ -180,6 +205,7 @@ export default function VendasPage() {
           } },
         ]}
       />
+      )}
     </>
   )
 }

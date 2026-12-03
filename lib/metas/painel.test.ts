@@ -75,6 +75,15 @@ describe('montarPainel (sintético)', () => {
     expect(q.total.meta_ano).toBe(0)
     expect(q.porUnidade.map(u => u.id)).toEqual([2])
   })
+  it('período De/Até: só o mês (fev) ou um intervalo (fev–abr)', () => {
+    const mes = montarPainel({ filtro: { ano: 2026, mes_de: 2, mes_ref: 2 }, metas, vendas, anterior: [], grupos: GRUPOS, unidades: UNIDADES, consultores: CONSULTORES })
+    expect(mes.total).toMatchObject({ meta_ano: 1200, meta_ciclo: 100, realizado: 130, meta_ciclo_mais_1: 200, precisa_proximo_mes: 70 })
+    expect(mes.total.pct_ciclo).toBeCloseTo(1.3, 10)
+    expect(mes.mix).toEqual({ DIF: 0, CONV: 130 })
+    expect(mes.mensal.find(m => m.mes === 1)!.realizado).toBe(150) // gráfico segue com o ano todo
+    const intervalo = montarPainel({ filtro: { ano: 2026, mes_de: 2, mes_ref: 4 }, metas, vendas, anterior: [], grupos: GRUPOS, unidades: UNIDADES, consultores: CONSULTORES })
+    expect(intervalo.total).toMatchObject({ meta_ciclo: 300, realizado: 530 })
+  })
   it('dezembro: ciclo + 1 não passa do ano', () => {
     const q = montarPainel({ filtro: { ano: 2026, mes_ref: 12 }, metas, vendas, anterior: [], grupos: GRUPOS, unidades: UNIDADES, consultores: CONSULTORES })
     expect(q.total.meta_ciclo_mais_1).toBe(1200)

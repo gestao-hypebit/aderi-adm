@@ -239,6 +239,7 @@ export const PEDIDO_STATUS: Record<string, string> = { aguardando: 'Aguardando f
 export type Entrega = {
   id: string; cotacao_id: string; produto_nome: string; unidade: string | null; quantidade: number; data: string
   nota_fiscal: string | null; transportador: string | null; motorista: string | null; placa: string | null; observacao: string | null
+  criado_por?: string | null
 }
 export type SaldoProduto = { chave: string; produto: string; unidade: string; pedido: number; entregue: number; saldo: number; cargas: number }
 

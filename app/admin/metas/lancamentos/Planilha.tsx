@@ -32,9 +32,9 @@ const somarMes = (mes: string, n: number) => {
   const d = new Date(Date.UTC(a, m - 1 + n, 1))
   return d.toISOString().slice(0, 7)
 }
-const num = (n: number | null | undefined, casas = 2) => (n == null ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }))
+export const num = (n: number | null | undefined, casas = 2) => (n == null ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }))
 
-function IconChevron({ dir }: { dir: 'esq' | 'dir' }) {
+export function IconChevron({ dir }: { dir: 'esq' | 'dir' }) {
   return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">{dir === 'esq' ? <polyline points="15 18 9 12 15 6"/> : <polyline points="9 18 15 12 9 6"/>}</svg>
 }
 function IconPlus() {
@@ -57,6 +57,111 @@ function IconTrash() {
 }
 function IconOpen() {
   return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+}
+
+export const CSS_PLANILHA = `
+        .lc-quadros{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-bottom:1.25rem}
+        .lc-quadro{background:var(--superficie);border:1px solid var(--borda-suave);border-radius:var(--raio-lg);box-shadow:var(--sombra);padding:.9rem 1.1rem}
+        .lc-quadro-titulo{font-size:.64rem;font-weight:600;color:var(--texto-3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.5rem}
+        .lc-quadro-linha{display:grid;grid-template-columns:1fr auto auto;gap:.75rem;font-size:.76rem;padding:.28rem 0;border-bottom:1px solid var(--borda-suave);color:var(--texto-2);font-variant-numeric:tabular-nums}
+        .lc-quadro-linha:last-child{border-bottom:none}
+        .lc-quadro-linha strong{color:var(--texto);font-weight:600;min-width:110px;text-align:right}
+        .lc-quadro-falta{color:#b03a2e}
+        .lc-barra{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-bottom:.75rem}
+        .lc-lote{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;background:var(--laranja-suave);border:1px solid var(--laranja-borda);border-radius:var(--raio);padding:.55rem .8rem;margin-bottom:.75rem;font-size:.76rem}
+        .lc-wrap{background:var(--superficie);border:1px solid var(--borda-suave);border-radius:var(--raio-lg);box-shadow:var(--sombra);overflow:auto;max-height:72vh}
+        .lc-tab{border-collapse:separate;border-spacing:0;font-size:.74rem;min-width:100%}
+        .lc-tab thead{position:sticky;top:0;z-index:2}
+        .lc-tab thead tr:first-child th{border-bottom:none;padding-bottom:.2rem}
+        .lc-tab .lc-filtros th{padding:.15rem .2rem .4rem}
+        .lc-filtro{display:block;width:100%;min-width:0;box-sizing:border-box;font-family:var(--fonte);font-size:.68rem;font-weight:400;text-transform:none;letter-spacing:0;color:var(--texto);background:#fff;border:1px solid var(--borda-suave);border-radius:5px;padding:.2rem .3rem;outline:none}
+        .lc-filtro:focus{border-color:var(--laranja)}
+        .lc-filtro.ativo{border-color:var(--laranja);background:var(--laranja-suave)}
+        .lc-limpar{display:flex;align-items:center;justify-content:center;width:100%;height:22px;border:none;border-radius:5px;background:var(--laranja-suave);color:#b03a2e;font-size:.85rem;line-height:1;cursor:pointer}
+        .lc-tab th{background:#faf8f5;text-align:left;font-size:.6rem;font-weight:600;color:var(--texto-3);text-transform:uppercase;letter-spacing:.06em;padding:.55rem .35rem;border-bottom:1px solid var(--borda);white-space:nowrap}
+        .lc-tab td{padding:.12rem .2rem;border-bottom:1px solid var(--borda-suave);white-space:nowrap;vertical-align:middle;background:var(--superficie)}
+        .lc-tab th.dir,.lc-tab td.lc-calc{text-align:right}
+        .lc-tab .lc-fixa{position:sticky;left:0;z-index:1}
+        .lc-tab th.lc-fixa{z-index:3}
+        .lc-tab .lc-grupo-ini{border-left:2px solid var(--borda)}
+        .lc-tab th.lc-cab-calc{background:#f3f0ea}
+        .lc-tab td.lc-calc{color:var(--texto-2);font-variant-numeric:tabular-nums;padding:.12rem .5rem;background:#fcfbf9}
+        .lc-tab tfoot td{position:sticky;bottom:0;background:#faf8f5;font-weight:600;color:var(--texto);border-top:1px solid var(--borda);padding:.5rem .5rem;font-variant-numeric:tabular-nums}
+        .lc-in{font-family:var(--fonte);font-size:.74rem;color:var(--texto);background:transparent;border:1px solid transparent;border-radius:6px;padding:.32rem .4rem;outline:none;min-width:0}
+        .lc-in:hover{border-color:var(--borda)}
+        .lc-in:focus{border-color:var(--laranja);background:#fff;box-shadow:0 0 0 2px rgba(230,126,34,.15)}
+        .lc-num{text-align:right;font-variant-numeric:tabular-nums}
+        .lc-data{width:118px}
+        .lc-sel{cursor:pointer}
+        .lc-falta{background:#fff1e3;border-color:#f5d9bd}
+        .lc-fora{color:#7a52b3}
+        .lc-informado{color:#2c5c9e}
+        .lc-forte{font-weight:600}
+        .lc-mudo{color:var(--texto-4);padding:0 .4rem}
+        .lc-ctrl{display:inline-flex;align-items:center;gap:.4rem;padding:0 .35rem}
+        .lc-abrir{display:inline-flex;align-items:center;gap:.25rem;font-size:.68rem;font-weight:600;color:var(--laranja);background:var(--laranja-suave);border:1px solid var(--laranja-borda);border-radius:6px;padding:.18rem .45rem;text-decoration:none;white-space:nowrap}
+        .lc-abrir:hover{background:var(--laranja);color:#fff;border-color:var(--laranja)}
+        .lc-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+        .lc-dot.ok{background:#27ae60}.lc-dot.falta{background:var(--laranja)}.lc-dot.custo{background:#7a52b3}.lc-dot.salvando{background:#8f978f}.lc-dot.erro{background:#e74c3c}
+        .lc-linha.lc-cancelada td{opacity:.45}
+        .lc-linha.lc-cancelada td .lc-in{text-decoration:line-through}
+        .lc-linha.lc-sel-linha td{background:#fffaf4}
+        .lc-linha.lc-erro td{background:#fdeeec}
+        .lc-acoes{padding-right:.6rem!important}
+        .lc-acoes button,.lc-acoes a{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;border:none;background:transparent;color:var(--texto-3);cursor:pointer}
+        .lc-acoes button:hover,.lc-acoes a:hover{background:var(--fundo-2);color:var(--texto)}
+        .lc-acoes button.perigo:hover{color:#c0392b;background:var(--erro-suave)}
+        .lc-legenda{display:flex;gap:1rem;flex-wrap:wrap;font-size:.7rem;color:var(--texto-3);margin-top:.6rem}
+        .lc-legenda span{display:inline-flex;align-items:center;gap:.35rem}
+        .lc-rolar{position:sticky;left:0;display:flex;justify-content:flex-end;gap:.35rem;margin-bottom:.5rem}
+        .lc-rolar button{display:inline-flex;align-items:center;gap:.3rem;font-family:var(--fonte);font-size:.72rem;font-weight:600;color:var(--texto-2);background:var(--superficie);border:1px solid var(--borda);border-radius:8px;padding:.3rem .6rem;cursor:pointer}
+        .lc-rolar button:hover:not(:disabled){border-color:var(--laranja);color:var(--laranja)}
+        .lc-rolar button:disabled{opacity:.4;cursor:default}
+`
+
+// Botões para andar pela planilha na horizontal (além da barra de rolagem e do Shift + roda do mouse)
+export function RolagemLateral({ alvo, colunaCalculos }: { alvo: React.RefObject<HTMLDivElement | null>; colunaCalculos?: string }) {
+  const [pos, setPos] = useState({ inicio: true, fim: false })
+  useEffect(() => {
+    const el = alvo.current
+    if (!el) return
+    const medir = () => setPos({ inicio: el.scrollLeft < 4, fim: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 })
+    medir()
+    el.addEventListener('scroll', medir, { passive: true })
+    window.addEventListener('resize', medir)
+    return () => { el.removeEventListener('scroll', medir); window.removeEventListener('resize', medir) }
+  })
+  const rolar = (dx: number) => alvo.current?.scrollBy({ left: dx * alvo.current.clientWidth * 0.7, behavior: 'smooth' })
+  function irPara(destino: 'inicio' | 'calculos' | 'fim') {
+    const el = alvo.current
+    if (!el) return
+    if (destino === 'inicio') return el.scrollTo({ left: 0, behavior: 'smooth' })
+    if (destino === 'fim') return el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' })
+    const th = el.querySelector<HTMLElement>(`th[data-col="${colunaCalculos}"]`)
+    if (th) el.scrollTo({ left: th.offsetLeft - 60, behavior: 'smooth' })
+  }
+  return (
+    <div className="lc-rolar">
+      <button type="button" onClick={() => irPara('inicio')} disabled={pos.inicio}>Início</button>
+      {colunaCalculos && <button type="button" onClick={() => irPara('calculos')}>Custos e resultado</button>}
+      <button type="button" onClick={() => irPara('fim')} disabled={pos.fim}>Margem, comissão e lucro</button>
+      <button type="button" onClick={() => rolar(-1)} disabled={pos.inicio} aria-label="Rolar para a esquerda"><IconChevron dir="esq" /></button>
+      <button type="button" onClick={() => rolar(1)} disabled={pos.fim} aria-label="Rolar para a direita"><IconChevron dir="dir" /></button>
+    </div>
+  )
+}
+
+// Cópia de uma venda para "Duplicar linha"
+export function copiaDaVenda(base: VendaRow): Record<string, unknown> {
+  return {
+    data: base.data, competencia: base.competencia, dav: base.dav, cliente: base.cliente, cliente_codigo: base.cliente_codigo,
+    produto: base.produto, produto_codigo: base.produto_codigo, quantidade: base.quantidade, preco_unitario: base.preco_unitario,
+    faturamento: base.faturamento, grupo_id: base.grupo_id, consultor_id: base.consultor_id, modalidade: base.modalidade, tipo: base.tipo,
+    custo_unitario: base.custo_unitario, frete_unitario: base.frete_unitario, desconto_unitario: base.desconto_unitario,
+    data_pagamento_compra: base.data_pagamento_compra, data_recebimento: base.data_recebimento, toneladas: base.toneladas,
+    taxa_juros_mensal: base.taxa_juros_mensal, aliquota_imposto: base.aliquota_imposto, aliquota_imposto_venda: base.aliquota_imposto_venda, fator_comissao: base.fator_comissao,
+    vendedor_codigo: base.vendedor_codigo,
+  }
 }
 
 // Texto: guarda ao sair da célula (ou Enter), não a cada letra
@@ -92,11 +197,11 @@ function SelectCel({ valor, opcoes, onSalvar, nav, largura }: { valor: string | 
   )
 }
 
-type Opcoes = { grupos: { valor: string; rotulo: string }[]; consultores: { valor: string; rotulo: string }[]; modalidades: { valor: string; rotulo: string }[]; tipos: { valor: string; rotulo: string }[] }
+export type Opcoes = { grupos: { valor: string; rotulo: string }[]; consultores: { valor: string; rotulo: string }[]; modalidades: { valor: string; rotulo: string }[]; tipos: { valor: string; rotulo: string }[] }
 
 // Colunas da grade, na ordem da tabela: título no cabeçalho e o filtro de cada uma
-type Calculo = ReturnType<typeof calcularVenda>
-type Coluna = {
+export type Calculo = ReturnType<typeof calcularVenda>
+export type Coluna = {
   id: string
   titulo: string
   num?: boolean
@@ -106,7 +211,7 @@ type Coluna = {
   casa: (v: VendaRow, c: Calculo, filtro: string) => boolean
 }
 type ExtraColuna = Pick<Coluna, 'inicioGrupo' | 'calculada'>
-const SEM_VALOR = '__sem_valor'
+export const SEM_VALOR = '__sem_valor'
 
 const colTexto = (id: string, titulo: string, valor: (v: VendaRow) => string | null): Coluna =>
   ({ id, titulo, casa: (v, _, f) => casaTexto(valor(v), f) })
@@ -121,7 +226,7 @@ const colCalcPct = (id: string, titulo: string, valor: (c: Calculo) => number | 
 const colSelect = (id: string, titulo: string, valor: (v: VendaRow) => string | number | null, opcoes: Coluna['opcoes']): Coluna =>
   ({ id, titulo, opcoes, casa: (v, _, f) => (f === SEM_VALOR ? valor(v) == null : String(valor(v)) === f) })
 
-function montarColunas(dados: DadosCadastro, opcoes: Opcoes): Coluna[] {
+export function montarColunas(dados: DadosCadastro, opcoes: Opcoes): Coluna[] {
   return [
     colData('data', 'Data', v => v.data),
     colTexto('dav', 'DAV', v => v.dav),
@@ -162,14 +267,14 @@ function montarColunas(dados: DadosCadastro, opcoes: Opcoes): Coluna[] {
   ]
 }
 
-function classeColuna(c: Coluna) {
+export function classeColuna(c: Coluna) {
   return [c.num && 'dir', c.calculada && 'lc-cab-calc', c.inicioGrupo && 'lc-grupo-ini'].filter(Boolean).join(' ') || undefined
 }
 
 type LinhaProps = {
   v: VendaRow
   i: number
-  mes: string
+  voltar: string                 // para onde o "Abrir" volta
   status: Status | undefined
   selecionada: boolean
   calculos: boolean
@@ -179,9 +284,10 @@ type LinhaProps = {
   onSelecionar: (id: string, i: number, shift: boolean) => void
   onDuplicar: (v: VendaRow) => void
   onExcluir: (v: VendaRow) => void
+  semSelecao?: boolean
 }
 
-const Linha = memo(function Linha({ v, i, mes, status, selecionada, calculos, fertilizantesId, opcoes, onEditar, onSelecionar, onDuplicar, onExcluir }: LinhaProps) {
+export const Linha = memo(function Linha({ v, i, voltar, status, selecionada, calculos, fertilizantesId, opcoes, onEditar, onSelecionar, onDuplicar, onExcluir, semSelecao }: LinhaProps) {
   const c = useMemo(() => calcularVenda(v), [v])
   const ed = (campos: Partial<CamposEditaveis>) => onEditar(v.id, campos)
   const nav = (col: number) => `${i}:${col}`
@@ -190,14 +296,14 @@ const Linha = memo(function Linha({ v, i, mes, status, selecionada, calculos, fe
   const ehFert = fertilizantesId != null && v.grupo_id === fertilizantesId
   const cls = ['lc-linha', v.cancelada && 'lc-cancelada', selecionada && 'lc-sel-linha', status === 'erro' && 'lc-erro'].filter(Boolean).join(' ')
   const vazio = <span className="lc-mudo">—</span>
-  const abrir = `/admin/metas/vendas/${v.id}?voltar=${encodeURIComponent(`/admin/metas/lancamentos?mes=${mes}`)}`
+  const abrir = `/admin/metas/vendas/${v.id}?voltar=${encodeURIComponent(voltar)}`
   const calc = (n: number | null, tipo: 'brl' | 'pct' | 'num' = 'brl') => (c.custo_pendente || n == null ? vazio : tipo === 'pct' ? pct(n, 2) : tipo === 'num' ? n.toLocaleString('pt-BR') : num(n))
 
   return (
     <tr className={cls}>
       <td className="lc-fixa">
         <span className="lc-ctrl">
-          <input type="checkbox" checked={selecionada} onChange={() => {}} onClick={e => onSelecionar(v.id, i, e.shiftKey)} aria-label="Selecionar linha" />
+          {!semSelecao && <input type="checkbox" checked={selecionada} onChange={() => {}} onClick={e => onSelecionar(v.id, i, e.shiftKey)} aria-label="Selecionar linha" />}
           <span
             className={`lc-dot ${status === 'erro' ? 'erro' : status === 'salvando' ? 'salvando' : falta.length ? 'falta' : c.custo_pendente ? 'custo' : 'ok'}`}
             title={status === 'erro' ? 'Não foi possível salvar esta linha' : status === 'salvando' ? 'Salvando...' : falta.length ? `A completar: ${falta.join(', ')}` : c.custo_pendente ? 'Custo pendente' : 'Completa'}
@@ -205,7 +311,7 @@ const Linha = memo(function Linha({ v, i, mes, status, selecionada, calculos, fe
           <Link href={abrir} className="lc-abrir" title="Abrir a venda: todos os campos, financeiro e comissão"><IconOpen /> Abrir</Link>
         </span>
       </td>
-      <td><DataCel valor={v.data} nav={nav(0)} fora={v.data.slice(0, 7) !== mes} onSalvar={s => s && ed({ data: s })} /></td>
+      <td><DataCel valor={v.data} nav={nav(0)} fora={v.data.slice(0, 7) !== v.competencia.slice(0, 7)} onSalvar={s => s && ed({ data: s })} /></td>
       <td><TextoCel valor={v.dav ?? ''} largura={84} nav={nav(1)} onSalvar={s => ed({ dav: s || null })} /></td>
       <td><TextoCel valor={v.cliente} largura={210} lista="lc-clientes" nav={nav(2)} onSalvar={s => ed({ cliente: s })} /></td>
       <td><TextoCel valor={v.produto} largura={250} lista="lc-produtos" nav={nav(3)} onSalvar={s => ed({ produto: s })} /></td>
@@ -296,6 +402,7 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const ultimaSelecao = useRef<number | null>(null)
   const focarNova = useRef<string | null>(null)
+  const gradeRef = useRef<HTMLDivElement>(null)
 
   const fertilizantesId = dados.grupos.find(g => normalizar(g.nome) === 'FERTILIZANTES')?.id ?? null
   const opcoes = useMemo<Opcoes>(() => ({
@@ -418,15 +525,7 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
   const novaLinha = useCallback(async (base?: VendaRow) => {
     setErro('')
     const linha: Record<string, unknown> = base
-      ? {
-          data: base.data, competencia: base.competencia, dav: base.dav, cliente: base.cliente, cliente_codigo: base.cliente_codigo,
-          produto: base.produto, produto_codigo: base.produto_codigo, quantidade: base.quantidade, preco_unitario: base.preco_unitario,
-          faturamento: base.faturamento, grupo_id: base.grupo_id, consultor_id: base.consultor_id, modalidade: base.modalidade, tipo: base.tipo,
-          custo_unitario: base.custo_unitario, frete_unitario: base.frete_unitario, desconto_unitario: base.desconto_unitario,
-          data_pagamento_compra: base.data_pagamento_compra, data_recebimento: base.data_recebimento, toneladas: base.toneladas,
-          taxa_juros_mensal: base.taxa_juros_mensal, aliquota_imposto: base.aliquota_imposto, aliquota_imposto_venda: base.aliquota_imposto_venda, fator_comissao: base.fator_comissao,
-          vendedor_codigo: base.vendedor_codigo,
-        }
+      ? copiaDaVenda(base)
       : {
           data: dataPadrao(mes, hojeSP()), competencia: `${mes}-01`, cliente: '', produto: '', quantidade: 0, preco_unitario: 0, faturamento: 0,
           modalidade: 'VERDE_AGRO', taxa_juros_mensal: dados.config.taxa_juros_mensal, aliquota_imposto: dados.config.aliquota_imposto, aliquota_imposto_venda: aliquotaVendaEm(dados.config, `${mes}-01`), fator_comissao: dados.config.fator_comissao,
@@ -573,61 +672,7 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
 
   return (
     <>
-      <style>{`
-        .lc-quadros{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-bottom:1.25rem}
-        .lc-quadro{background:var(--superficie);border:1px solid var(--borda-suave);border-radius:var(--raio-lg);box-shadow:var(--sombra);padding:.9rem 1.1rem}
-        .lc-quadro-titulo{font-size:.64rem;font-weight:600;color:var(--texto-3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.5rem}
-        .lc-quadro-linha{display:grid;grid-template-columns:1fr auto auto;gap:.75rem;font-size:.76rem;padding:.28rem 0;border-bottom:1px solid var(--borda-suave);color:var(--texto-2);font-variant-numeric:tabular-nums}
-        .lc-quadro-linha:last-child{border-bottom:none}
-        .lc-quadro-linha strong{color:var(--texto);font-weight:600;min-width:110px;text-align:right}
-        .lc-quadro-falta{color:#b03a2e}
-        .lc-barra{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-bottom:.75rem}
-        .lc-lote{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;background:var(--laranja-suave);border:1px solid var(--laranja-borda);border-radius:var(--raio);padding:.55rem .8rem;margin-bottom:.75rem;font-size:.76rem}
-        .lc-wrap{background:var(--superficie);border:1px solid var(--borda-suave);border-radius:var(--raio-lg);box-shadow:var(--sombra);overflow:auto;max-height:72vh}
-        .lc-tab{border-collapse:separate;border-spacing:0;font-size:.74rem;min-width:100%}
-        .lc-tab thead{position:sticky;top:0;z-index:2}
-        .lc-tab thead tr:first-child th{border-bottom:none;padding-bottom:.2rem}
-        .lc-tab .lc-filtros th{padding:.15rem .2rem .4rem}
-        .lc-filtro{display:block;width:100%;min-width:0;box-sizing:border-box;font-family:var(--fonte);font-size:.68rem;font-weight:400;text-transform:none;letter-spacing:0;color:var(--texto);background:#fff;border:1px solid var(--borda-suave);border-radius:5px;padding:.2rem .3rem;outline:none}
-        .lc-filtro:focus{border-color:var(--laranja)}
-        .lc-filtro.ativo{border-color:var(--laranja);background:var(--laranja-suave)}
-        .lc-limpar{display:flex;align-items:center;justify-content:center;width:100%;height:22px;border:none;border-radius:5px;background:var(--laranja-suave);color:#b03a2e;font-size:.85rem;line-height:1;cursor:pointer}
-        .lc-tab th{background:#faf8f5;text-align:left;font-size:.6rem;font-weight:600;color:var(--texto-3);text-transform:uppercase;letter-spacing:.06em;padding:.55rem .35rem;border-bottom:1px solid var(--borda);white-space:nowrap}
-        .lc-tab td{padding:.12rem .2rem;border-bottom:1px solid var(--borda-suave);white-space:nowrap;vertical-align:middle;background:var(--superficie)}
-        .lc-tab th.dir,.lc-tab td.lc-calc{text-align:right}
-        .lc-tab .lc-fixa{position:sticky;left:0;z-index:1}
-        .lc-tab th.lc-fixa{z-index:3}
-        .lc-tab .lc-grupo-ini{border-left:2px solid var(--borda)}
-        .lc-tab th.lc-cab-calc{background:#f3f0ea}
-        .lc-tab td.lc-calc{color:var(--texto-2);font-variant-numeric:tabular-nums;padding:.12rem .5rem;background:#fcfbf9}
-        .lc-tab tfoot td{position:sticky;bottom:0;background:#faf8f5;font-weight:600;color:var(--texto);border-top:1px solid var(--borda);padding:.5rem .5rem;font-variant-numeric:tabular-nums}
-        .lc-in{font-family:var(--fonte);font-size:.74rem;color:var(--texto);background:transparent;border:1px solid transparent;border-radius:6px;padding:.32rem .4rem;outline:none;min-width:0}
-        .lc-in:hover{border-color:var(--borda)}
-        .lc-in:focus{border-color:var(--laranja);background:#fff;box-shadow:0 0 0 2px rgba(230,126,34,.15)}
-        .lc-num{text-align:right;font-variant-numeric:tabular-nums}
-        .lc-data{width:118px}
-        .lc-sel{cursor:pointer}
-        .lc-falta{background:#fff1e3;border-color:#f5d9bd}
-        .lc-fora{color:#7a52b3}
-        .lc-informado{color:#2c5c9e}
-        .lc-forte{font-weight:600}
-        .lc-mudo{color:var(--texto-4);padding:0 .4rem}
-        .lc-ctrl{display:inline-flex;align-items:center;gap:.4rem;padding:0 .35rem}
-        .lc-abrir{display:inline-flex;align-items:center;gap:.25rem;font-size:.68rem;font-weight:600;color:var(--laranja);background:var(--laranja-suave);border:1px solid var(--laranja-borda);border-radius:6px;padding:.18rem .45rem;text-decoration:none;white-space:nowrap}
-        .lc-abrir:hover{background:var(--laranja);color:#fff;border-color:var(--laranja)}
-        .lc-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
-        .lc-dot.ok{background:#27ae60}.lc-dot.falta{background:var(--laranja)}.lc-dot.custo{background:#7a52b3}.lc-dot.salvando{background:#8f978f}.lc-dot.erro{background:#e74c3c}
-        .lc-linha.lc-cancelada td{opacity:.45}
-        .lc-linha.lc-cancelada td .lc-in{text-decoration:line-through}
-        .lc-linha.lc-sel-linha td{background:#fffaf4}
-        .lc-linha.lc-erro td{background:#fdeeec}
-        .lc-acoes{padding-right:.6rem!important}
-        .lc-acoes button,.lc-acoes a{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;border:none;background:transparent;color:var(--texto-3);cursor:pointer}
-        .lc-acoes button:hover,.lc-acoes a:hover{background:var(--fundo-2);color:var(--texto)}
-        .lc-acoes button.perigo:hover{color:#c0392b;background:var(--erro-suave)}
-        .lc-legenda{display:flex;gap:1rem;flex-wrap:wrap;font-size:.7rem;color:var(--texto-3);margin-top:.6rem}
-        .lc-legenda span{display:inline-flex;align-items:center;gap:.35rem}
-      `}</style>
+      <style>{CSS_PLANILHA}</style>
 
       <div className="ui-page-header">
         <div>
@@ -721,8 +766,9 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
       <datalist id="lc-clientes">{clientes.map(c => <option key={c} value={c} />)}</datalist>
       <datalist id="lc-produtos">{produtos.map(p => <option key={p} value={p} />)}</datalist>
 
+      {!carregando && <RolagemLateral alvo={gradeRef} colunaCalculos={calculos ? 'custoTotalUnit' : undefined} />}
       {carregando ? <div className="ui-skeleton" style={{ height: 360 }} /> : (
-        <div className="lc-wrap">
+        <div className="lc-wrap" ref={gradeRef}>
           <table className="lc-tab">
             <thead>
               <tr>
@@ -735,7 +781,7 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
                     />
                   </span>
                 </th>
-                {colunasVisiveis.map(c => <th key={c.id} className={classeColuna(c)}>{c.titulo}</th>)}
+                {colunasVisiveis.map(c => <th key={c.id} data-col={c.id} className={classeColuna(c)}>{c.titulo}</th>)}
                 <th />
               </tr>
               <tr className="lc-filtros">
@@ -769,7 +815,7 @@ export default function Planilha({ dados, mesInicial, filtroInicial }: { dados: 
             <tbody onKeyDown={navegar}>
               {visiveis.map((v, i) => (
                 <Linha
-                  key={v.id} v={v} i={i} mes={mes} status={status[v.id]} selecionada={selecao.has(v.id)} calculos={calculos}
+                  key={v.id} v={v} i={i} voltar={`/admin/metas/lancamentos?mes=${mes}`} status={status[v.id]} selecionada={selecao.has(v.id)} calculos={calculos}
                   fertilizantesId={fertilizantesId} opcoes={opcoes} onEditar={editar} onSelecionar={selecionar} onDuplicar={duplicar} onExcluir={pedirExclusao}
                 />
               ))}
