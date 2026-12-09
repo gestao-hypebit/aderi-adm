@@ -9,6 +9,8 @@ const COLUNAS_META: ColunaExcel[] = [
   { titulo: 'Meta período + 1', formato: 'brl' }, { titulo: 'Desvio período + 1', formato: 'brl' }, { titulo: '% desvio período + 1', formato: 'pct' },
   { titulo: 'Precisa vender', formato: 'brl' },
 ]
+// Quanto cada linha representa do realizado total do período
+const PARTICIPACAO: ColunaExcel = { titulo: 'Participação no realizado', formato: 'pct' }
 const valoresMeta = (l: LinhaMeta) => [
   l.meta_ano, l.realizado, l.pct, l.falta, l.pct_falta, l.meta_ciclo, l.desvio_ciclo, l.pct_desvio_ciclo,
   l.meta_ciclo_mais_1, l.desvio_ciclo_mais_1, l.pct_desvio_ciclo_mais_1, l.precisa_proximo_mes,
@@ -22,15 +24,15 @@ export function abasPainel(p: Painel, ano: number, mesRef: number, mesDe = 1): A
   return [
     {
       nome: 'Meta x realizado (grupo)',
-      colunas: [{ titulo: `Grupo (realizado ${ref})` }, ...COLUNAS_META],
-      linhas: p.porGrupo.map(l => [l.nome, ...valoresMeta(l)]),
-      total: ['Total', ...valoresMeta(p.total)],
+      colunas: [{ titulo: `Grupo (realizado ${ref})` }, ...COLUNAS_META, PARTICIPACAO],
+      linhas: p.porGrupo.map(l => [l.nome, ...valoresMeta(l), div(l.realizado, p.total.realizado)]),
+      total: ['Total', ...valoresMeta(p.total), p.total.realizado ? 1 : null],
     },
     {
       nome: 'Meta x realizado (unidade)',
-      colunas: [{ titulo: `Unidade (realizado ${ref})` }, ...COLUNAS_META],
-      linhas: p.porUnidade.map(l => [l.nome, ...valoresMeta(l)]),
-      total: ['Total', ...valoresMeta(p.total)],
+      colunas: [{ titulo: `Unidade (realizado ${ref})` }, ...COLUNAS_META, PARTICIPACAO],
+      linhas: p.porUnidade.map(l => [l.nome, ...valoresMeta(l), div(l.realizado, p.total.realizado)]),
+      total: ['Total', ...valoresMeta(p.total), p.total.realizado ? 1 : null],
     },
     {
       nome: 'Evolução mensal',

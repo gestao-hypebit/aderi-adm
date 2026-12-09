@@ -14,6 +14,8 @@ import { dataBR } from '@/lib/csv'
 import Tabela from '@/app/components/Tabela'
 import { Kpi, pct } from './Comum'
 import { EvolucaoMensal, ToneladasMes } from './GraficosMetas'
+import CurvaAbcClientes from './CurvaAbcClientes'
+import { curvaAbc } from '@/lib/metas/curvaAbc'
 
 type Visao = 'ano' | 'ciclo' | 'ciclo1'
 type EmPedido = { id: string; numero: string; cliente: string; valor: number; unidade_id: number | null; consultor_id: string | null }
@@ -109,18 +111,20 @@ export default function PainelMetasPage() {
     consultores: dados.consultores.map(c => ({ id: c.id, nome: c.nome, unidade_id: c.unidade_id })),
   }), [dados, ano, mesRef, mesDe, unidade, consultor, grupo, metas, vendas, anterior])
 
-  // Vendas do período com os mesmos filtros do painel, para a lista por cliente
+  // Vendas do período com os mesmos filtros do painel (curva ABC e lista por cliente)
+  const vendasFiltro = useMemo(() => vendas.filter(v => {
+    const m = Number(v.competencia.slice(5, 7))
+    return m >= mesDe && m <= mesRef
+      && (!unidade || v.unidade_id === Number(unidade))
+      && (!consultor || v.consultor_id === consultor)
+      && (!grupo || v.grupo_id === Number(grupo))
+  }), [vendas, mesDe, mesRef, unidade, consultor, grupo])
+  const curva = useMemo(() => curvaAbc(vendasFiltro), [vendasFiltro])
   const vendasPeriodo = useMemo(() => {
     const termo = buscaCliente.trim().toLocaleLowerCase('pt-BR')
-    return vendas.filter(v => {
-      const m = Number(v.competencia.slice(5, 7))
-      return m >= mesDe && m <= mesRef
-        && (!unidade || v.unidade_id === Number(unidade))
-        && (!consultor || v.consultor_id === consultor)
-        && (!grupo || v.grupo_id === Number(grupo))
-        && (!termo || v.cliente.toLocaleLowerCase('pt-BR').includes(termo))
-    })
-  }, [vendas, mesDe, mesRef, unidade, consultor, grupo, buscaCliente])
+    return termo ? vendasFiltro.filter(v => v.cliente.toLocaleLowerCase('pt-BR').includes(termo)) : vendasFiltro
+  }, [vendasFiltro, buscaCliente])
+  const nomeGrupo = (id: number | null) => (id == null ? 'Sem grupo' : dados?.grupos.find(g => g.id === id)?.nome ?? '—')
   const nomeConsultor = (id: string) => dados?.consultores.find(c => c.id === id)?.nome ?? '—'
   const resumoClientes = useMemo(() => {
     const m = new Map<string, { cliente: string; qtd: number; total: number; consultores: Set<string>; ultima: string }>()
@@ -180,6 +184,15 @@ export default function PainelMetasPage() {
     setExportando('excel')
     try {
       await baixarXlsx(`painel-metas-${sufixo}`, [...abasPainel(painel, ano, mesRef, mesDe), {
+        nome: 'Curva ABC clientes',
+        colunas: [{ titulo: 'Posição', formato: 'num' }, { titulo: 'Cliente', largura: 34 }, { titulo: 'Classe' }, { titulo: 'Valor', formato: 'brl' }, { titulo: '% do total', formato: 'pct' },
+          { titulo: '% acumulado', formato: 'pct' }, { titulo: 'Vendas', formato: 'num' },
+          ...(dados?.grupos ?? []).map(g => ({ titulo: g.nome, formato: 'brl' as const }))],
+        linhas: curva.clientes.map(c => [c.posicao, c.cliente, c.classe, c.valor, c.participacao, c.acumulado, c.vendas,
+          ...(dados?.grupos ?? []).map(g => c.grupos.find(x => x.grupo_id === g.id)?.valor ?? null)]),
+        total: ['Total', `${curva.clientes.length} cliente(s)`, null, curva.total, curva.total ? 1 : null, null, curva.clientes.reduce((s, c) => s + c.vendas, 0),
+          ...(dados?.grupos ?? []).map(g => curva.clientes.reduce((s, c) => s + (c.grupos.find(x => x.grupo_id === g.id)?.valor ?? 0), 0))],
+      }, {
         nome: 'Vendas por cliente',
         colunas: [{ titulo: 'Data', formato: 'data' }, { titulo: 'DAV' }, { titulo: 'Cliente', largura: 34 }, { titulo: 'Produto', largura: 28 }, { titulo: 'Qtd.', formato: 'num' },
           { titulo: 'Valor unitário', formato: 'brl' }, { titulo: 'Valor total', formato: 'brl' }, { titulo: 'Consultor' }, { titulo: 'Modalidade' }, { titulo: 'DIF/CONV' }],
@@ -316,7 +329,7 @@ export default function PainelMetasPage() {
               <>
                 <div className="ui-section-label" style={{ margin: '1rem 0 .4rem' }}>Consultores</div>
                 <div style={{ overflowX: 'auto' }}>
-                  <TabelaMeta linhas={painel.consultores} visao={desdeJan ? 'ano' : 'ciclo'} faixa={faixa} rotulo="Consultor" />
+                  <TabelaMeta linhas={painel.consultores} visao={desdeJan ? 'ano' : 'ciclo'} faixa={faixa} rotulo="Consultor" totalRealizado={t.realizado} />
                 </div>
               </>
             )}
@@ -331,7 +344,7 @@ export default function PainelMetasPage() {
               </div>
             </div>
             <div style={{ overflowX: 'auto', padding: '0 .8rem .4rem' }}>
-              <TabelaMeta linhas={linhasTabela} total={t} visao={visao} faixa={faixa} rotulo={porUnidade ? 'Unidade' : 'Grupo'} />
+              <TabelaMeta linhas={linhasTabela} total={t} visao={visao} faixa={faixa} rotulo={porUnidade ? 'Unidade' : 'Grupo'} totalRealizado={t.realizado} />
             </div>
           </div>
 
@@ -348,6 +361,14 @@ export default function PainelMetasPage() {
             <TabelaResultado titulo="Resultado por consultor" linhas={painel.resultadoPorConsultor} />
             <TabelaResultado titulo="Resultado por grupo" linhas={painel.resultadoPorGrupo} />
           </div>
+
+          <CurvaAbcClientes
+            key={`${periodo}|${ano}|${unidade}|${consultor}|${grupo}`}
+            curva={curva}
+            periodo={`${periodo}/${ano}`}
+            nomeGrupo={nomeGrupo}
+            nomeConsultor={nomeConsultor}
+          />
 
           <div className="ui-card" style={{ marginBottom: '1.25rem' }}>
             <div className="ui-card-header" style={{ flexWrap: 'wrap' }}>
@@ -417,8 +438,10 @@ function SeloFaixa({ faixa }: { faixa: Faixa | null }) {
   return <span className="mt-faixa" style={{ background: f.fundo, color: f.texto }}><span className="mt-dot" style={{ background: f.cor, width: 6, height: 6, borderRadius: '50%', display: 'inline-block' }} />{f.rotulo}</span>
 }
 
-function TabelaMeta({ linhas, total, visao, faixa, rotulo }: { linhas: LinhaMeta[]; total?: LinhaMeta; visao: Visao; faixa: (p: number | null) => Faixa | null; rotulo: string }) {
-  const cols: { titulo: string; valor: (l: LinhaMeta) => React.ReactNode }[] =
+function TabelaMeta({ linhas, total, visao, faixa, rotulo, totalRealizado }: { linhas: LinhaMeta[]; total?: LinhaMeta; visao: Visao; faixa: (p: number | null) => Faixa | null; rotulo: string; totalRealizado: number }) {
+  // Participação: quanto a linha representa do realizado total (ex.: fertilizantes = 60% do faturamento)
+  const participacao = { titulo: 'Participação', valor: (l: LinhaMeta) => <span title="Fatia deste item no realizado total do período">{pct(totalRealizado ? l.realizado / totalRealizado : null)}</span> }
+  const base: { titulo: string; valor: (l: LinhaMeta) => React.ReactNode }[] =
     visao === 'ano' ? [
       { titulo: 'Meta', valor: l => brl(l.meta_ano) },
       { titulo: 'Realizado', valor: l => brl(l.realizado) },
@@ -438,6 +461,7 @@ function TabelaMeta({ linhas, total, visao, faixa, rotulo }: { linhas: LinhaMeta
       { titulo: '% desvio', valor: l => pct(l.pct_desvio_ciclo_mais_1) },
       { titulo: 'Precisa vender', valor: l => brl(l.precisa_proximo_mes) },
     ]
+  const cols = [...base.slice(0, 2), participacao, ...base.slice(2)]
   return (
     <table className="mt-tabela">
       <thead><tr><th>{rotulo}</th>{cols.map(c => <th key={c.titulo}>{c.titulo}</th>)}</tr></thead>

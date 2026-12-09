@@ -125,12 +125,22 @@ export function RolagemLateral({ alvo, colunaCalculos }: { alvo: React.RefObject
   useEffect(() => {
     const el = alvo.current
     if (!el) return
-    const medir = () => setPos({ inicio: el.scrollLeft < 4, fim: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 })
+    // Só atualiza quando muda de fato: um objeto novo a cada render fazia a planilha re-renderizar
+    // sem parar, e o clique em "Abrir" (navegação do Next) nunca chegava a concluir.
+    const medir = () => {
+      const inicio = el.scrollLeft < 4
+      const fim = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4
+      setPos(p => (p.inicio === inicio && p.fim === fim ? p : { inicio, fim }))
+    }
     medir()
     el.addEventListener('scroll', medir, { passive: true })
     window.addEventListener('resize', medir)
-    return () => { el.removeEventListener('scroll', medir); window.removeEventListener('resize', medir) }
-  })
+    // a largura da tabela muda com os dados/colunas sem disparar scroll nem resize
+    const obs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null
+    obs?.observe(el)
+    if (el.firstElementChild) obs?.observe(el.firstElementChild)
+    return () => { el.removeEventListener('scroll', medir); window.removeEventListener('resize', medir); obs?.disconnect() }
+  }, [alvo])
   const rolar = (dx: number) => alvo.current?.scrollBy({ left: dx * alvo.current.clientWidth * 0.7, behavior: 'smooth' })
   function irPara(destino: 'inicio' | 'calculos' | 'fim') {
     const el = alvo.current
