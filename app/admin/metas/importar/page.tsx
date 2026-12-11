@@ -19,7 +19,7 @@ import type { LeituraPlanilha } from '@/lib/metas/importacao/tipos'
 
 type Historico = { id: string; arquivo: string; layout: string; created_at: string; linhas_importadas: number; linhas_ignoradas: number; relatorio: { competencia?: string | null; conciliacao?: { total_planilha: number | null; importado: number; diferenca: number | null } } | null }
 
-const ROTULO_TIPO: Record<TipoMapeamento, string> = { consultor: 'Consultor', grupo: 'Grupo', modalidade: 'Modalidade', tipo: 'D/C', vendedor: 'Vendedor (ERP)' }
+const ROTULO_TIPO: Record<TipoMapeamento, string> = { consultor: 'Consultor', grupo: 'Grupo', modalidade: 'Modalidade', tipo: 'D/C', vendedor: 'Vendedor (ERP)', cliente: 'Cliente' }
 
 function IconArrowLeft() {
   return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>

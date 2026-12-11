@@ -98,6 +98,7 @@ function Conteudo() {
         </div>
         <div className="ui-header-actions">
           <button className="ui-btn ui-btn-ghost" onClick={exportar} disabled={!vendas.length}><IconDownload /> Excel</button>
+          <Link href="/admin/metas/vendas/clientes" className="ui-btn ui-btn-secondary">Padronizar clientes</Link>
           <Link href="/admin/metas/importar" className="ui-btn ui-btn-secondary"><IconUpload /> Importar</Link>
           <Link href={`/admin/metas/lancamentos?mes=${filtros.ate || mesAtual()}`} className="ui-btn ui-btn-secondary">Lançamentos do mês</Link>
           <Link href="/admin/metas/vendas/nova" className="ui-btn ui-btn-primary"><IconPlus /> Nova venda</Link>

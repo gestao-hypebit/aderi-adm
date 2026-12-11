@@ -54,6 +54,8 @@ export function montarSugestor(historico: VendaHistorico[], mapeamentos: Mapeame
     .map(h => ({ ...h, chave: chave(h.produto), marca: marca(h.produto) }))
   const comConsultor = historico.filter(h => h.consultor_id != null).sort((a, b) => b.data.localeCompare(a.data))
   const vendedores = new Map(mapeamentos.filter(m => m.tipo === 'vendedor').map(m => [normalizar(m.texto_original), m.valor]))
+  // nome padronizado do cliente (tela "Padronizar clientes"): o histórico já está com o nome oficial
+  const clientes = new Map(mapeamentos.filter(m => m.tipo === 'cliente').map(m => [normalizar(m.texto_original), normalizar(m.valor)]))
   const classe = (h: { grupo_id: number | null; tipo: string | null }) => `${h.grupo_id}|${h.tipo}`
 
   function produto(codigo: string | null, descricao: string): SugestaoProduto {
@@ -84,7 +86,7 @@ export function montarSugestor(historico: VendaHistorico[], mapeamentos: Mapeame
   function consultor(vendedor: string, clienteCodigo: string | null, cliente: string): SugestaoConsultor {
     const mapeado = vendedores.get(normalizar(vendedor))
     if (mapeado) return { consultor_id: mapeado, origem: 'vendedor' }
-    const nome = normalizar(cliente)
+    const nome = clientes.get(normalizar(cliente)) ?? normalizar(cliente)
     const h = (clienteCodigo && comConsultor.find(x => x.cliente_codigo === clienteCodigo)) || comConsultor.find(x => normalizar(x.cliente) === nome)
     return h ? { consultor_id: h.consultor_id, origem: 'cliente' } : { consultor_id: null, origem: null }
   }
